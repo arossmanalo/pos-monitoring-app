@@ -1,0 +1,161 @@
+import type { z } from 'zod';
+
+import type { CustomerRow, EventRow, MachineRow, OrderRow, PaymentRow } from '@/cloud/rows';
+import { shopDayRange, shopMidnight } from '@/domain/dates';
+
+import { loadDay, toUnpaid, type ShopSource } from '../shopData';
+
+const DEC4 = shopMidnight(2026, 11, 4);
+const DEC3 = shopMidnight(2026, 11, 3);
+const at = (dayStart: number, hour: number) => dayStart + hour * 3_600_000;
+
+function order(id: string, placedAt: number, extra: Partial<OrderRow> = {}): OrderRow {
+  return {
+    id,
+    customer_id: `C-${id}`,
+    service: 'WASH_DRY_FOLD',
+    placed_at: placedAt,
+    load_count: 1,
+    total: 22000,
+    status: 'PENDING',
+    voided_at: null,
+    ...extra,
+  };
+}
+
+function payment(id: number, orderId: string, amount: number, receivedAt: number): PaymentRow {
+  return { id, order_id: orderId, amount, channel: 'CASH', received_at: receivedAt };
+}
+
+function event(id: number, orderId: string | null, atMs: number, extra: Partial<EventRow> = {}): EventRow {
+  return {
+    id,
+    at: atMs,
+    machine_id: 1,
+    machine_name: 'Washer 1',
+    machine_type: 'WASHER',
+    order_id: orderId,
+    employee_name: 'Ana',
+    kind: 'ORDER',
+    result: 'ACKED',
+    charge: null,
+    override_reason: null,
+    override_note: null,
+    cycle: null,
+    run_started_at: null,
+    run_ended_at: null,
+    checked_at: null,
+    checked_by_name: null,
+    ...extra,
+  };
+}
+
+interface Tables {
+  orders: OrderRow[];
+  payments: PaymentRow[];
+  expenses: { id: string; cost: number; incurred_at: number }[];
+  machine_unlocks: EventRow[];
+  machines: MachineRow[];
+  customers: CustomerRow[];
+}
+
+const TIME_COLUMN: Record<string, string> = {
+  orders: 'placed_at',
+  payments: 'received_at',
+  expenses: 'incurred_at',
+  machine_unlocks: 'at',
+};
+
+/** Answers the queries loadDay makes from in-memory tables, honouring the range and `in` filters. */
+function fakeSource(tables: Tables): ShopSource & { inCalls: string[] } {
+  const rowsOf = (table: string): Record<string, unknown>[] => (tables as unknown as Record<string, Record<string, unknown>[]>)[table];
+  const inCalls: string[] = [];
+  return {
+    inCalls,
+    all: async <T,>(table: string, query: string, row: z.ZodType<T>) => {
+      const column = TIME_COLUMN[table];
+      const from = Number(new RegExp(String.raw`${column}=gte\.(\d+)`).exec(query)?.[1] ?? Number.MIN_SAFE_INTEGER);
+      const to = Number(new RegExp(String.raw`${column}=lt\.(\d+)`).exec(query)?.[1] ?? Number.MAX_SAFE_INTEGER);
+      return rowsOf(table)
+        .filter((r) => column === undefined || ((r[column] as number) >= from && (r[column] as number) < to))
+        .map((r) => row.parse(r));
+    },
+    first: async () => null,
+    in: async <T,>(table: string, column: string, keys: readonly (string | number)[], _query: string, row: z.ZodType<T>) => {
+      inCalls.push(`${table}.${column}:${[...keys].sort().join(',')}`);
+      return rowsOf(table)
+        .filter((r) => keys.includes(r[column] as string | number))
+        .map((r) => row.parse(r));
+    },
+  };
+}
+
+describe('loadDay', () => {
+  const tables: Tables = {
+    orders: [
+      order('T0001', at(DEC3, 9), { total: 44000, load_count: 2 }),
+      order('T0002', at(DEC4, 10)),
+      order('T0003', at(DEC4, 11), { voided_at: at(DEC4, 12) }),
+    ],
+    payments: [
+      payment(1, 'T0001', 20000, at(DEC3, 9)),
+      payment(2, 'T0001', 24000, at(DEC4, 8)),
+      payment(3, 'T0002', 10000, at(DEC4, 10)),
+    ],
+    expenses: [{ id: 'E1', cost: 5000, incurred_at: at(DEC4, 13) }],
+    machine_unlocks: [
+      event(10, 'T0001', at(DEC3, 9)),
+      event(11, 'T0001', at(DEC4, 9)),
+      event(12, null, at(DEC4, 14), { kind: 'NO_ORDER', employee_name: 'NO_ORDER_STARTER' }),
+    ],
+    machines: [{ id: 1, name: 'Washer 1', type: 'WASHER', sort_order: 0, run_log_id: null, signal_since: null }],
+    customers: [
+      { id: 'C-T0001', name: 'Maria' },
+      { id: 'C-T0002', name: 'Jun' },
+    ],
+  };
+
+  it('counts money on the day it was paid, owed amounts from every payment', async () => {
+    const { report, placedOrders } = await loadDay(fakeSource(tables), shopDayRange(DEC4));
+    expect(report.figures.revenue).toBe(34000);
+    expect(report.figures.revenueFromEarlierOrders).toBe(24000);
+    expect(report.figures.expenses).toBe(5000);
+    expect(report.figures.orders).toBe(1);
+    expect(report.unpaid).toBe(12000);
+    expect(placedOrders.map((o) => [o.id, o.customerName, o.balance])).toEqual([
+      ['T0003', 'Unknown customer', 22000],
+      ['T0002', 'Jun', 12000],
+    ]);
+  });
+
+  it("numbers an earlier order's load from all of its machine starts", async () => {
+    const source = fakeSource(tables);
+    const { report } = await loadDay(source, shopDayRange(DEC4));
+    const earlier = report.orders.find((o) => o.order.id === 'T0001');
+    expect(earlier?.placedToday).toBe(false);
+    expect(earlier?.loads.map((l) => l.washer?.at)).toEqual([at(DEC3, 9), at(DEC4, 9)]);
+    expect(earlier?.order.balance).toBe(0);
+    expect(source.inCalls).toContain('orders.id:T0001');
+  });
+
+  it('flags a run without an order in the checks', async () => {
+    const { report } = await loadDay(fakeSource(tables), shopDayRange(DEC4));
+    expect(report.checks).toContainEqual({ tone: 'danger', text: '1 machine run without an order from the app.' });
+  });
+});
+
+describe('toUnpaid', () => {
+  it('lists orders that still owe money, oldest first, leaving out voided ones', () => {
+    const rows = [
+      { ...order('T0005', at(DEC4, 9)), paid: 0, balance: 22000 },
+      { ...order('T0004', at(DEC3, 9)), paid: 2000, balance: 20000 },
+      { ...order('T0006', at(DEC3, 10), { voided_at: at(DEC3, 11) }), paid: 0, balance: 22000 },
+      { ...order('T0007', at(DEC3, 12)), paid: 22000, balance: 0 },
+    ];
+    const unpaid = toUnpaid(rows, [{ id: 'C-T0004', name: 'Liza' }]);
+    expect(unpaid.map((o) => [o.id, o.customerName, o.balance])).toEqual([
+      ['T0004', 'Liza', 20000],
+      ['T0005', 'Unknown customer', 22000],
+    ]);
+  });
+});
