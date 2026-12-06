@@ -46,6 +46,12 @@ describe('SupabaseReader', () => {
     await expect(read).rejects.toMatchObject({ kind: 'auth' });
   });
 
+  it('points to the SQL setup when the cloud lacks a column or view', async () => {
+    const fetcher = jest.fn(async () => json({ code: '42703', message: 'column cloud_members.role does not exist' }, 400));
+    const read = new SupabaseReader(config, fetcher as typeof fetch).first('t', 'cloud_members', 'select=role', row);
+    await expect(read).rejects.toThrow(/Run the latest supabase\/schema.sql/);
+  });
+
   it('splits long id lists into several short requests', async () => {
     const fetcher = jest.fn(async () => json([]));
     const ids = Array.from({ length: 250 }, (_, i) => `T${i}`);

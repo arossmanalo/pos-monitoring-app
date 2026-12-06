@@ -7,7 +7,7 @@ import { countAlerts, loadDay, loadLatestActivity, type ShopSource } from '@/dat
 import { useCloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
 import { Button } from '@/ui/Button';
-import { EmptyState, Notice, Panel, Row, Screen, Section, Stat } from '@/ui/layout';
+import { EmptyState, Notice, Panel, Screen, Section, Stat, StatGrid } from '@/ui/layout';
 import { LoadState } from '@/ui/LoadState';
 import { loadsText, OrderRow } from '@/ui/OrderRow';
 import { Text } from '@/ui/Text';
@@ -56,7 +56,7 @@ export default function Today() {
           the first upload.
         </Notice>
       )}
-      <Row wrap>
+      <StatGrid>
         <Stat
           label="Collected today"
           value={formatPeso(figures.revenue)}
@@ -66,7 +66,7 @@ export default function Today() {
         <Stat label="Orders" value={String(figures.orders)} note={loadsText(figures.loads)} />
         <Stat label="Still owed today" value={formatPeso(report.unpaid)} tone={report.unpaid > 0 ? 'danger' : 'default'} />
         <Stat label="Expenses" value={formatPeso(figures.expenses)} note={`Net ${formatPeso(figures.net)}`} />
-      </Row>
+      </StatGrid>
       <Section title="Orders today" description="Newest first. Pull down to refresh.">
         {view.placedOrders.length === 0 ? (
           <EmptyState icon="basket-outline" title="No orders yet today" body="Orders appear here once the tablet uploads them." />

@@ -10,7 +10,7 @@ import { useCloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
 import { Badge } from '@/ui/Badge';
 import { DayPicker } from '@/ui/DayPicker';
-import { EmptyState, ListRow, Notice, Panel, Row, Screen, Section, Stat } from '@/ui/layout';
+import { EmptyState, ListRow, Notice, Panel, Screen, Section, Stat, StatGrid } from '@/ui/layout';
 import { LoadState } from '@/ui/LoadState';
 import { loadsText } from '@/ui/OrderRow';
 import { Text } from '@/ui/Text';
@@ -49,7 +49,7 @@ export default function DailyReportScreen() {
       ) : (
         <>
           {error !== null && <Notice tone="danger">{error}</Notice>}
-          <Row wrap>
+          <StatGrid>
             <Stat label="Collected" value={formatPeso(report.figures.revenue)} tone="success" note={`Cash ${formatPeso(report.cash)} · GCash ${formatPeso(report.gcash)}`} />
             <Stat label="Expenses" value={formatPeso(report.figures.expenses)} />
             <Stat label="Net" value={formatPeso(report.figures.net)} tone={report.figures.net < 0 ? 'danger' : 'default'} />
@@ -60,7 +60,7 @@ export default function DailyReportScreen() {
             />
             <Stat label="Still owed" value={formatPeso(report.unpaid)} tone={report.unpaid > 0 ? 'danger' : 'default'} note="On this day's orders" />
             <Stat label="Dryer top-ups" value={formatPeso(report.topUps.amount)} note={count(report.topUps.count, 'top-up', 'top-ups')} />
-          </Row>
+          </StatGrid>
           {report.figures.revenueFromEarlierOrders > 0 && (
             <Text variant="caption" tone="muted">
               {`${formatPeso(report.figures.revenueFromEarlierOrders)} of the money collected paid for orders from earlier days.`}

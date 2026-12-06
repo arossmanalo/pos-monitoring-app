@@ -4,7 +4,7 @@ import { statusLabel } from '@/domain/statuses';
 import { loadUnpaid } from '@/data/shopData';
 import { useCloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
-import { EmptyState, ListRow, Notice, Panel, Row, Screen, Section, Stat } from '@/ui/layout';
+import { EmptyState, ListRow, Notice, Panel, Screen, Section, Stat, StatGrid } from '@/ui/layout';
 import { LoadState } from '@/ui/LoadState';
 import { loadsText } from '@/ui/OrderRow';
 import { Text } from '@/ui/Text';
@@ -32,10 +32,10 @@ export default function Unpaid() {
   return (
     <Screen onRefresh={reload} refreshing={refreshing}>
       {error !== null && <Notice tone="danger">{error}</Notice>}
-      <Row wrap>
+      <StatGrid>
         <Stat label="Owed in total" value={formatPeso(owed)} tone={owed > 0 ? 'danger' : 'default'} />
         <Stat label="Unpaid orders" value={String(data.length)} />
-      </Row>
+      </StatGrid>
       <Section title="Unpaid orders" description="Oldest first. Voided orders are left out.">
         {data.length === 0 ? (
           <EmptyState icon="check-circle-outline" title="Nothing is owed" body="Every order that is not voided is fully paid." />

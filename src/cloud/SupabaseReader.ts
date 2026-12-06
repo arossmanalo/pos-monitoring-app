@@ -83,6 +83,9 @@ async function readError(response: Response): Promise<string> {
   return text.slice(0, 200) || `HTTP ${response.status}`;
 }
 
+/** How Postgres and PostgREST word a column, table or view that the cloud's SQL setup has not made. */
+const MISSING_SETUP = /does not exist|could not find the table/i;
+
 /** PostgREST `in` list; values are double-quoted so ids with letters or commas stay whole. */
 export function inList(keys: readonly (string | number)[]): string {
   const quoted = keys.map((key) =>
@@ -162,7 +165,16 @@ export class SupabaseReader {
       headers: { apikey: this.config.anonKey, Authorization: `Bearer ${accessToken}` },
     });
     if (response.status === 401) throw new CloudError('auth', 'Your sign-in has expired. Sign in again.');
-    if (!response.ok) throw new CloudError('server', `Reading ${table} failed: ${await readError(response)}`);
+    if (!response.ok) {
+      const reason = await readError(response);
+      if (MISSING_SETUP.test(reason)) {
+        throw new CloudError(
+          'server',
+          `The cloud is missing part of its setup (${reason}). Run the latest supabase/schema.sql from the POS project in the Supabase SQL Editor.`,
+        );
+      }
+      throw new CloudError('server', `Reading ${table} failed: ${reason}`);
+    }
     const parsed = z.array(row).safeParse(await response.json());
     if (!parsed.success) {
       throw new CloudError('server', `The cloud's ${table} rows are not in the shape this app expects. Update the app.`);

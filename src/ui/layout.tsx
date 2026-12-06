@@ -88,6 +88,11 @@ export function Row({
   return <View style={[styles.row, wrap && styles.wrap, style]}>{children}</View>;
 }
 
+/** Figures side by side, wrapping on narrow screens; tops line up whether or not a figure has a note. */
+export function StatGrid({ children }: { children: ReactNode }) {
+  return <View style={styles.statGrid}>{children}</View>;
+}
+
 /** A tappable line in a list. */
 export function ListRow({
   title,
@@ -273,4 +278,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   stat: { gap: space.xs, minWidth: 150, flexGrow: 1 },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: space.md, rowGap: space.xl },
 });
