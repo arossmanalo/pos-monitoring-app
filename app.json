@@ -4,13 +4,17 @@
     "slug": "pos-monitoring-app",
     "version": "1.0.0",
     "orientation": "default",
-    "userInterfaceStyle": "light",
     "scheme": "laundrymonitor",
     "android": {
       "package": "com.arlaundry.monitor",
       "predictiveBackGestureEnabled": false
     },
-    "plugins": ["expo-router", "expo-font", "expo-secure-store"],
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "./plugins/withReleaseSigning"
+    ],
     "experiments": {
       "typedRoutes": true
     }

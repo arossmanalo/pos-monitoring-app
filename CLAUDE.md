@@ -20,3 +20,9 @@ Owner-only, read-only Android app for our family laundry shop. It signs in to th
 
 - The cloud tables, Row Level Security and the `order_balances` view live in the POS repo's `supabase/schema.sql`; setup steps are in its `docs/developer-guide.md` › Cloud upload. Members of `public.cloud_members` have a role: `uploader` (the tablet) or `viewer` (the owner, read only).
 - `.env` (git-ignored) holds `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (the publishable key), the same values as the POS. Never put the service-role or secret key in this app.
+
+## Building the APK
+
+- Same recipe as the POS (long paths on this PC): `robocopy` the project to `D:\lmon` (exclude the top-level `android`, `.git`, `.expo`), `npx expo prebuild --platform android --no-install --clean` there, add `externalNativeBuild { cmake { buildStagingDirectory "D:/cm" } }` inside `android {}` of `android/app/build.gradle`, set `org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8`, and build with `TMP`/`TEMP`/`GRADLE_OPTS` pointing at `D:\gtmp` and `-Pkotlin.compiler.execution.strategy=in-process`.
+- Release signing: `plugins/withReleaseSigning.js` signs with `android/keystore.properties` when it exists. The key lives in `signing/` (git-ignored): copy `signing/monitor-release.keystore` and `signing/keystore.properties` into the build copy's `android/` before `assembleRelease`. Back the `signing/` folder up somewhere safe: an update signed with any other key will not install over the app on the owner's phone.
+- `.env` is bundled into the release APK, so build with it present; the APK then needs no Metro.
