@@ -4,7 +4,7 @@ import { Text as NativeText, type StyleProp, type TextStyle } from 'react-native
 import { colors, type } from './theme';
 
 type Variant = keyof typeof type;
-type Tone = 'default' | 'muted' | 'accent' | 'success' | 'warning' | 'danger' | 'onAccent';
+type Tone = 'default' | 'muted' | 'accent' | 'success' | 'warning' | 'danger' | 'onAccent' | 'onAccentMuted';
 
 const toneColors: Record<Tone, string> = {
   default: colors.text,
@@ -14,6 +14,7 @@ const toneColors: Record<Tone, string> = {
   warning: colors.warning,
   danger: colors.danger,
   onAccent: colors.textOnAccent,
+  onAccentMuted: colors.onAccentMuted,
 };
 
 interface Props {

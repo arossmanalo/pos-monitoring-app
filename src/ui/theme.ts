@@ -5,7 +5,7 @@
  */
 
 export const colors = {
-  background: '#F3F5F8',
+  background: '#EDF0F5',
   surface: '#FFFFFF',
   surfaceSunken: '#E9EDF2',
   border: '#D7DEE7',
@@ -15,8 +15,9 @@ export const colors = {
   accent: '#2563EB',
   accentPressed: '#1D4ED8',
   accentSoft: '#E6EEFD',
-  /** Chart bars other than the one being pointed out. */
-  accentMuted: '#B4C8F4',
+  /** Secondary text and chart bars on the blue card. */
+  onAccentMuted: '#C9D9FB',
+  onAccentBar: '#6F9AF1',
   success: '#0F7A4A',
   successSoft: '#E3F3EA',
   warning: '#8F5600',
@@ -35,8 +36,8 @@ export const space = {
 } as const;
 
 export const radius = {
-  sm: 6,
-  md: 12,
+  sm: 8,
+  md: 16,
 } as const;
 
 export const fonts = {

@@ -11,7 +11,8 @@ import { useNow } from '@/state/useNow';
 import { Badge, StartResultBadge } from '@/ui/Badge';
 import { DayPicker } from '@/ui/DayPicker';
 import { StatTile, TileGrid } from '@/ui/dashboard';
-import { EmptyState, ListRow, Notice, Panel, Screen, Section } from '@/ui/layout';
+import { EmptyState, ListRow, Notice, Panel, Screen, ScreenHeader, Section } from '@/ui/layout';
+import { SignOutButton } from '@/ui/SignOutButton';
 import { LoadState } from '@/ui/LoadState';
 import { Text } from '@/ui/Text';
 import { space } from '@/ui/theme';
@@ -104,6 +105,7 @@ export default function Machines() {
 
   return (
     <Screen onRefresh={reload} refreshing={refreshing}>
+      <ScreenHeader title="Machines" subtitle="What ran, and what is running now" right={<SignOutButton />} />
       {data !== null && error !== null && <Notice tone="danger">{error}</Notice>}
       {data !== null && (
         <TileGrid>

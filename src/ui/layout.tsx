@@ -12,6 +12,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import type { IconName } from './Button';
 import { Text } from './Text';
 import { colors, MIN_TOUCH, radius, space } from './theme';
@@ -26,9 +28,10 @@ export function Screen({
   onRefresh?: () => void;
   refreshing?: boolean;
 }) {
+  const insets = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView
-      style={styles.flex}
+      style={[styles.flex, styles.screen, { paddingTop: insets.top }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
@@ -42,6 +45,19 @@ export function Screen({
         <View style={styles.column}>{children}</View>
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+/** The page's own title at the top of the scroll, with an optional control on the right. */
+export function ScreenHeader({ title, subtitle, right }: { title: string; subtitle?: ReactNode; right?: ReactNode }) {
+  return (
+    <View style={styles.screenHeader}>
+      <View style={styles.flex}>
+        <Text variant="title">{title}</Text>
+        {typeof subtitle === 'string' ? <Text tone="muted">{subtitle}</Text> : subtitle}
+      </View>
+      {right}
+    </View>
   );
 }
 
@@ -206,10 +222,9 @@ const styles = StyleSheet.create({
   panel: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     overflow: 'hidden',
   },
+  screenHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   wrap: { flexWrap: 'wrap' },
   listRow: {

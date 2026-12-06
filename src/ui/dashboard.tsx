@@ -1,10 +1,10 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Children, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { IconName } from './Button';
 import { Text } from './Text';
-import { colors, MIN_TOUCH, radius, space } from './theme';
+import { colors, radius, space } from './theme';
 
 export type TileTone = 'accent' | 'success' | 'warning' | 'danger' | 'neutral';
 
@@ -18,15 +18,15 @@ const tileTones: Record<TileTone, { bg: string; fg: string }> = {
 
 const GRID_GAP = space.md;
 
-/** Tiles in two columns on a phone, three on a small tablet and four on a wide one. */
+/** Tiles in two columns on a phone and three on a tablet (dashboards here have three or six). */
 export function TileGrid({ children }: { children: ReactNode }) {
   const [width, setWidth] = useState(0);
-  const columns = width >= 880 ? 4 : width >= 560 ? 3 : 2;
+  const columns = width >= 560 ? 3 : 2;
   const tileWidth = width === 0 ? undefined : Math.floor((width - GRID_GAP * (columns - 1)) / columns);
   return (
     <View style={styles.grid} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       {Children.toArray(children).map((child, i) => (
-        <View key={i} style={[styles.cell, tileWidth === undefined ? styles.cellUnmeasured : { width: tileWidth }]}>
+        <View key={i} style={tileWidth === undefined ? styles.cellUnmeasured : { width: tileWidth }}>
           {child}
         </View>
       ))}
@@ -34,9 +34,42 @@ export function TileGrid({ children }: { children: ReactNode }) {
   );
 }
 
+/** A View, or a Pressable that darkens while pressed when there is somewhere to go. */
+function Tappable({
+  label,
+  onPress,
+  style,
+  pressedColor,
+  children,
+}: {
+  label: string;
+  onPress?: () => void;
+  style: (ViewStyle | false)[];
+  pressedColor: string;
+  children: ReactNode;
+}) {
+  if (onPress === undefined) {
+    return (
+      <View style={style} accessible accessibilityLabel={label}>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [...style, pressed && { backgroundColor: pressedColor }]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
 /**
- * One figure on the dashboard: an icon in its tone, what it is, the figure, a short note and an
- * optional small chart. Tapping it opens the screen with the details.
+ * One figure on the dashboard: an icon in its tone beside what it is, then the figure and a short
+ * note. `alert` tints the whole tile for something the owner should look at now.
  */
 export function StatTile({
   icon,
@@ -45,8 +78,8 @@ export function StatTile({
   value,
   valueTone = 'default',
   note,
+  alert = false,
   onPress,
-  children,
 }: {
   icon: IconName;
   tone?: TileTone;
@@ -54,19 +87,26 @@ export function StatTile({
   value: string;
   valueTone?: 'default' | 'success' | 'warning' | 'danger';
   note?: string;
+  alert?: boolean;
   onPress?: () => void;
-  children?: ReactNode;
 }) {
   const look = tileTones[tone];
-  const body = (
-    <>
-      <View style={[styles.iconBox, { backgroundColor: look.bg }]}>
-        <MaterialCommunityIcons name={icon} size={20} color={look.fg} />
-      </View>
-      <View style={styles.tileText}>
-        <Text variant="label" tone="muted" numberOfLines={2}>
+  return (
+    <Tappable
+      label={[label, value, note].filter((part) => part !== undefined).join('. ')}
+      onPress={onPress}
+      style={[styles.tile, alert && styles.tileAlert]}
+      pressedColor={colors.surfaceSunken}
+    >
+      <View style={styles.tileTop}>
+        <View style={[styles.iconBox, { backgroundColor: alert ? colors.surface : look.bg }]}>
+          <MaterialCommunityIcons name={icon} size={18} color={look.fg} />
+        </View>
+        <Text variant="label" tone="muted" numberOfLines={2} style={styles.flex}>
           {label}
         </Text>
+      </View>
+      <View style={styles.tileText}>
         <Text variant="title" tone={valueTone} numeric fit>
           {value}
         </Text>
@@ -76,46 +116,25 @@ export function StatTile({
           </Text>
         )}
       </View>
-      {children !== undefined && <View style={styles.tileChart}>{children}</View>}
-    </>
-  );
-  const a11yLabel = [label, value, note].filter((part) => part !== undefined).join('. ');
-  if (onPress === undefined) {
-    return (
-      <View style={styles.tile} accessible accessibilityLabel={a11yLabel}>
-        {body}
-      </View>
-    );
-  }
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={a11yLabel}
-      onPress={onPress}
-      style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
-    >
-      {body}
-    </Pressable>
+    </Tappable>
   );
 }
 
 export interface Bar {
   label: string;
   value: number;
-  /** Drawn in the full accent: the bar the chart is about (usually today). */
+  /** Drawn brighter: the bar the chart is about (usually today). */
   highlight?: boolean;
 }
 
-/** Plain bars from zero, tallest bar full height. Labels under each bar when given. */
+/** Plain bars from zero, tallest bar full height, a label under each, drawn for the blue card. */
 export function BarChart({
   bars,
   height,
-  showLabels = false,
   accessibilityLabel,
 }: {
   bars: readonly Bar[];
   height: number;
-  showLabels?: boolean;
   accessibilityLabel: string;
 }) {
   const max = Math.max(0, ...bars.map((bar) => bar.value));
@@ -128,55 +147,104 @@ export function BarChart({
               style={[
                 styles.bar,
                 {
-                  height: max === 0 ? 2 : Math.max(2, Math.round((bar.value / max) * height)),
-                  backgroundColor: bar.highlight === true ? colors.accent : colors.accentMuted,
+                  height: max === 0 ? 3 : Math.max(3, Math.round((bar.value / max) * height)),
+                  backgroundColor: bar.highlight === true ? colors.textOnAccent : colors.onAccentBar,
                 },
               ]}
             />
           </View>
         ))}
       </View>
-      {showLabels && (
-        <View style={styles.barLabels}>
-          {bars.map((bar, i) => (
-            <Text key={i} variant="caption" tone={bar.highlight === true ? 'default' : 'muted'} style={styles.barLabel}>
-              {bar.label}
-            </Text>
-          ))}
-        </View>
-      )}
+      <View style={styles.barLabels}>
+        {bars.map((bar, i) => (
+          <Text
+            key={i}
+            variant="caption"
+            tone={bar.highlight === true ? 'onAccent' : 'onAccentMuted'}
+            style={styles.barLabel}
+          >
+            {bar.label}
+          </Text>
+        ))}
+      </View>
     </View>
   );
 }
 
+/** The one figure that matters most, on the accent colour, with its recent trend under it. */
+export function HeroCard({
+  label,
+  value,
+  note,
+  footnote,
+  onPress,
+  children,
+}: {
+  label: string;
+  value: string;
+  note: string;
+  footnote?: string;
+  onPress?: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <Tappable
+      label={`${label}. ${value}. ${note}`}
+      onPress={onPress}
+      style={[styles.hero]}
+      pressedColor={colors.accentPressed}
+    >
+      <View style={styles.tileText}>
+        <Text variant="label" tone="onAccentMuted">
+          {label}
+        </Text>
+        <Text variant="figure" tone="onAccent" numeric fit>
+          {value}
+        </Text>
+        <Text tone="onAccentMuted">{note}</Text>
+      </View>
+      {children}
+      {footnote !== undefined && (
+        <Text variant="caption" tone="onAccentMuted">
+          {footnote}
+        </Text>
+      )}
+    </Tappable>
+  );
+}
+
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
-  cell: { flexGrow: 0 },
   cellUnmeasured: { width: '47%' },
   tile: {
-    flex: 1,
-    minHeight: MIN_TOUCH * 3,
+    flexGrow: 1,
     gap: space.md,
     padding: space.lg,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  tilePressed: { backgroundColor: colors.surfaceSunken },
+  tileAlert: { backgroundColor: colors.dangerSoft },
+  // Room for a two-line label, so figures in neighbouring tiles line up.
+  tileTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 40 },
   iconBox: {
-    width: 36,
-    height: 36,
+    width: 32,
+    height: 32,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tileText: { gap: 2 },
-  tileChart: { marginTop: 'auto' },
+  hero: {
+    gap: space.lg,
+    padding: space.xl,
+    backgroundColor: colors.accent,
+    borderRadius: radius.md,
+  },
   chart: { gap: space.xs },
-  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   barSlot: { flex: 1, justifyContent: 'flex-end' },
-  bar: { borderTopLeftRadius: 2, borderTopRightRadius: 2 },
-  barLabels: { flexDirection: 'row', gap: space.xs },
+  bar: { width: '100%', maxWidth: 40, alignSelf: 'center', borderRadius: 3 },
+  barLabels: { flexDirection: 'row', gap: space.sm },
   barLabel: { flex: 1, textAlign: 'center' },
 });

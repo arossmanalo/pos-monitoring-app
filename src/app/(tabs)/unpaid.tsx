@@ -5,7 +5,8 @@ import { loadUnpaid } from '@/data/shopData';
 import { useCloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
 import { StatTile, TileGrid } from '@/ui/dashboard';
-import { EmptyState, ListRow, Notice, Panel, Screen, Section } from '@/ui/layout';
+import { EmptyState, ListRow, Notice, Panel, Screen, ScreenHeader, Section } from '@/ui/layout';
+import { SignOutButton } from '@/ui/SignOutButton';
 import { LoadState } from '@/ui/LoadState';
 import { loadsText } from '@/ui/OrderRow';
 import { Text } from '@/ui/Text';
@@ -24,6 +25,7 @@ export default function Unpaid() {
   if (data === null) {
     return (
       <Screen>
+        <ScreenHeader title="Unpaid" subtitle="Orders that still owe money" right={<SignOutButton />} />
         <LoadState loading={loading} error={error} onRetry={reload} />
       </Screen>
     );
@@ -32,6 +34,7 @@ export default function Unpaid() {
 
   return (
     <Screen onRefresh={reload} refreshing={refreshing}>
+      <ScreenHeader title="Unpaid" subtitle="Orders that still owe money" right={<SignOutButton />} />
       {error !== null && <Notice tone="danger">{error}</Notice>}
       <TileGrid>
         <StatTile

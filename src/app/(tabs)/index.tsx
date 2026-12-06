@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import {
   formatShopDate,
@@ -25,13 +25,12 @@ import {
 } from '@/data/shopData';
 import { useCloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
-import { Button } from '@/ui/Button';
-import { BarChart, StatTile, TileGrid } from '@/ui/dashboard';
-import { EmptyState, ListRow, Notice, Panel, Screen, Section } from '@/ui/layout';
+import { BarChart, HeroCard, StatTile, TileGrid } from '@/ui/dashboard';
+import { EmptyState, ListRow, Notice, Panel, Screen, ScreenHeader, Section } from '@/ui/layout';
 import { LoadState } from '@/ui/LoadState';
 import { loadsText, OrderRow } from '@/ui/OrderRow';
+import { SignOutButton } from '@/ui/SignOutButton';
 import { Text } from '@/ui/Text';
-import { space } from '@/ui/theme';
 
 const TREND_DAYS = 7;
 
@@ -64,15 +63,20 @@ export default function Home() {
   const { data, error, loading, refreshing, reload } = useCloudData(`home:${day}`, load);
 
   const header = (
-    <View style={styles.header}>
-      <Text variant="title">{`${shopGreeting(now)}!`}</Text>
-      <Text tone="muted">{`${shopWeekday(now)}, ${formatShopDate(now)}`}</Text>
-      {data !== null && (
-        <Text variant="caption" tone="muted">
-          {latestText(data[6], now)}
-        </Text>
-      )}
-    </View>
+    <ScreenHeader
+      title={`${shopGreeting(now)}!`}
+      subtitle={
+        <View>
+          <Text tone="muted">{`${shopWeekday(now)}, ${formatShopDate(now)}`}</Text>
+          {data !== null && (
+            <Text variant="caption" tone="muted">
+              {latestText(data[6], now)}
+            </Text>
+          )}
+        </View>
+      }
+      right={<SignOutButton />}
+    />
   );
 
   if (data === null) {
@@ -101,14 +105,6 @@ export default function Home() {
     <Screen onRefresh={reload} refreshing={refreshing}>
       {header}
       {error !== null && <Notice tone="danger">{error}</Notice>}
-      {alerts > 0 && (
-        <Notice
-          tone="danger"
-          action={<Button label="See them" kind="secondary" onPress={() => router.navigate('/machines')} />}
-        >
-          <Text>{`${plural(alerts, 'machine run', 'machine runs')} without an order, not yet checked.`}</Text>
-        </Notice>
-      )}
       {latest === null && (
         <Notice tone="info">
           On the counter tablet, open Manage › Cloud upload and sign in. Sales and machine starts appear here after
@@ -116,17 +112,30 @@ export default function Home() {
         </Notice>
       )}
 
-      <TileGrid>
+      <HeroCard
+        label="Collected today"
+        value={formatPeso(figures.revenue)}
+        note={`Cash ${formatPeso(report.cash)} · GCash ${formatPeso(report.gcash)}`}
+        footnote={`Last 7 days: ${formatPeso(weekCollected)} collected · ${plural(weekOrders, 'order', 'orders')}`}
+        onPress={() => router.navigate('/report')}
+      >
+        <BarChart bars={bars} height={72} accessibilityLabel={chartLabel} />
+      </HeroCard>
+
+      {alerts > 0 && (
         <StatTile
-          icon="cash-multiple"
-          tone="success"
-          label="Collected today"
-          value={formatPeso(figures.revenue)}
-          note={`Cash ${formatPeso(report.cash)} · GCash ${formatPeso(report.gcash)}`}
-          onPress={() => router.navigate('/report')}
-        >
-          <BarChart bars={bars} height={28} accessibilityLabel={chartLabel} />
-        </StatTile>
+          icon="alert-octagon-outline"
+          tone="danger"
+          label="Machine runs without an order"
+          value={String(alerts)}
+          valueTone="danger"
+          note="Not yet checked. Tap to see them."
+          alert
+          onPress={() => router.navigate('/machines')}
+        />
+      )}
+
+      <TileGrid>
         <StatTile
           icon="clipboard-text-outline"
           tone="accent"
@@ -167,15 +176,6 @@ export default function Home() {
           onPress={() => router.navigate('/machines')}
         />
         <StatTile
-          icon="alert-octagon-outline"
-          tone={alerts > 0 ? 'danger' : 'neutral'}
-          label="Runs without an order"
-          value={String(alerts)}
-          valueTone={alerts > 0 ? 'danger' : 'default'}
-          note={alerts > 0 ? 'Not yet checked' : 'None to check'}
-          onPress={() => router.navigate('/machines')}
-        />
-        <StatTile
           icon="receipt-text-outline"
           tone="neutral"
           label="Expenses today"
@@ -184,15 +184,6 @@ export default function Home() {
           onPress={() => router.navigate('/report')}
         />
       </TileGrid>
-
-      <Section
-        title="Last 7 days"
-        description={`${formatPeso(weekCollected)} collected · ${plural(weekOrders, 'order', 'orders')}`}
-      >
-        <Panel style={styles.chartPanel}>
-          <BarChart bars={bars} height={120} showLabels accessibilityLabel={chartLabel} />
-        </Panel>
-      </Section>
 
       {open.ready.length > 0 && (
         <Section title="Ready for pickup" description="Oldest first.">
@@ -233,7 +224,3 @@ export default function Home() {
   );
 }
 
-const styles = StyleSheet.create({
-  header: { gap: space.xs },
-  chartPanel: { padding: space.lg },
-});

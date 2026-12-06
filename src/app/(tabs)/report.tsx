@@ -11,7 +11,8 @@ import { useNow } from '@/state/useNow';
 import { Badge } from '@/ui/Badge';
 import { DayPicker } from '@/ui/DayPicker';
 import { StatTile, TileGrid } from '@/ui/dashboard';
-import { EmptyState, ListRow, Notice, Panel, Screen, Section } from '@/ui/layout';
+import { EmptyState, ListRow, Notice, Panel, Screen, ScreenHeader, Section } from '@/ui/layout';
+import { SignOutButton } from '@/ui/SignOutButton';
 import { LoadState } from '@/ui/LoadState';
 import { loadsText } from '@/ui/OrderRow';
 import { Text } from '@/ui/Text';
@@ -44,6 +45,7 @@ export default function DailyReportScreen() {
 
   return (
     <Screen onRefresh={reload} refreshing={refreshing}>
+      <ScreenHeader title="Daily report" subtitle="One day's money, orders and machine starts" right={<SignOutButton />} />
       <DayPicker day={day} now={now} onChange={setDay} />
       {report === undefined ? (
         <LoadState loading={loading} error={error} onRetry={reload} />
