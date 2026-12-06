@@ -7,7 +7,10 @@
     "scheme": "laundrymonitor",
     "android": {
       "package": "com.arlaundry.monitor",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
     },
     "plugins": [
       "expo-router",
@@ -17,6 +20,20 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "owner": "arossmanalo",
+    "extra": {
+      "eas": {
+        "projectId": "78f5b390-8817-494e-8bfa-e35fc9146aae"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/78f5b390-8817-494e-8bfa-e35fc9146aae",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      },
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }
