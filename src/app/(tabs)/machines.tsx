@@ -2,14 +2,15 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { EventRow, MachineRow } from '@/cloud/rows';
-import { formatShopDateTime, formatShopTime, shopDayRange, startOfShopDay } from '@/domain/dates';
+import { formatShopDate, formatShopDateTime, formatShopTime, shopDayRange, startOfShopDay } from '@/domain/dates';
 import { formatRunLength, loggedRunTime } from '@/domain/machinePolicy';
 import { formatPeso } from '@/domain/money';
-import { loadMachineLog, type ShopSource } from '@/data/shopData';
+import { loadMachineLog, machineInUse, type ShopSource } from '@/data/shopData';
 import { useCloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
 import { Badge, StartResultBadge } from '@/ui/Badge';
 import { DayPicker } from '@/ui/DayPicker';
+import { StatTile, TileGrid } from '@/ui/dashboard';
 import { EmptyState, ListRow, Notice, Panel, Screen, Section } from '@/ui/layout';
 import { LoadState } from '@/ui/LoadState';
 import { Text } from '@/ui/Text';
@@ -95,10 +96,41 @@ export default function Machines() {
   const { data, error, loading, refreshing, reload } = useCloudData(`machines:${day}`, load);
   const machineById = new Map((data?.machines ?? []).map((m) => [m.id, m]));
   const machineOf = (row: EventRow) => (row.machine_id === null ? undefined : machineById.get(row.machine_id));
+  const inService = (data?.machines ?? [])
+    .filter((m) => m.enabled)
+    .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+  const inUse = inService.filter((m) => machineInUse(m, now));
+  const orderStarts = (data?.entries ?? []).filter((e) => e.kind === 'ORDER' && e.result === 'ACKED').length;
 
   return (
     <Screen onRefresh={reload} refreshing={refreshing}>
       {data !== null && error !== null && <Notice tone="danger">{error}</Notice>}
+      {data !== null && (
+        <TileGrid>
+          <StatTile
+            icon="washing-machine"
+            tone="accent"
+            label="In use now"
+            value={`${inUse.length}/${inService.length}`}
+            note={inUse.length === 0 ? 'All free' : inUse.map((m) => m.name).join(', ')}
+          />
+          <StatTile
+            icon="play-circle-outline"
+            tone="success"
+            label="Order starts"
+            value={String(orderStarts)}
+            note={`On ${formatShopDate(day)}`}
+          />
+          <StatTile
+            icon="alert-octagon-outline"
+            tone={data.alerts.length > 0 ? 'danger' : 'neutral'}
+            label="Runs without an order"
+            value={String(data.alerts.length)}
+            valueTone={data.alerts.length > 0 ? 'danger' : 'default'}
+            note={data.alerts.length > 0 ? 'Not yet checked' : 'None to check'}
+          />
+        </TileGrid>
+      )}
       {data !== null && data.alerts.length > 0 && (
         <Section
           title="Runs without an order"

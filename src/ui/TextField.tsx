@@ -1,5 +1,6 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Text } from './Text';
 import { colors, MIN_TOUCH, radius, space, type } from './theme';
@@ -48,6 +49,7 @@ export function TextField({
   style,
 }: Props) {
   const [focused, setFocused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   const borderColor = error ? colors.danger : focused ? colors.accent : colors.border;
   return (
     <View style={[styles.wrap, style]}>
@@ -72,7 +74,7 @@ export function TextField({
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
           keyboardType={keyboardType}
-          secureTextEntry={secureTextEntry}
+          secureTextEntry={secureTextEntry === true && !revealed}
           autoCapitalize={autoCapitalize}
           autoCorrect={false}
           multiline={multiline}
@@ -85,6 +87,21 @@ export function TextField({
           onBlur={() => setFocused(false)}
           style={[styles.input, multiline && styles.inputMultiline]}
         />
+        {secureTextEntry === true && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+            onPress={() => setRevealed((shown) => !shown)}
+            hitSlop={space.xs}
+            style={({ pressed }) => [styles.reveal, pressed && { backgroundColor: colors.surfaceSunken }]}
+          >
+            <MaterialCommunityIcons
+              name={revealed ? 'eye-off-outline' : 'eye-outline'}
+              size={22}
+              color={colors.textMuted}
+            />
+          </Pressable>
+        )}
       </View>
       {error ? (
         <Text variant="caption" tone="danger">
@@ -112,6 +129,14 @@ const styles = StyleSheet.create({
   readOnly: { backgroundColor: colors.surfaceSunken },
   multiline: { alignItems: 'flex-start', paddingVertical: space.sm },
   prefix: { marginRight: space.xs },
+  reveal: {
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
+    marginRight: -space.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.sm,
+  },
   input: { ...type.body, flex: 1, color: colors.text, paddingVertical: space.sm },
   inputMultiline: { minHeight: 72, textAlignVertical: 'top' },
 });

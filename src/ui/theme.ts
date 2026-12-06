@@ -15,6 +15,8 @@ export const colors = {
   accent: '#2563EB',
   accentPressed: '#1D4ED8',
   accentSoft: '#E6EEFD',
+  /** Chart bars other than the one being pointed out. */
+  accentMuted: '#B4C8F4',
   success: '#0F7A4A',
   successSoft: '#E3F3EA',
   warning: '#8F5600',

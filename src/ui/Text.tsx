@@ -23,6 +23,8 @@ interface Props {
   /** Tabular digits so columns of money line up. */
   numeric?: boolean;
   numberOfLines?: number;
+  /** Shrink the text to fit one line rather than cut it off (big figures in narrow tiles). */
+  fit?: boolean;
   style?: StyleProp<TextStyle>;
   accessibilityRole?: 'header' | 'text';
 }
@@ -33,13 +35,16 @@ export function Text({
   tone = 'default',
   numeric = false,
   numberOfLines,
+  fit = false,
   style,
   accessibilityRole,
 }: Props) {
   return (
     <NativeText
       accessibilityRole={accessibilityRole ?? (variant === 'title' || variant === 'heading' ? 'header' : 'text')}
-      numberOfLines={numberOfLines}
+      numberOfLines={fit ? 1 : numberOfLines}
+      adjustsFontSizeToFit={fit}
+      minimumFontScale={fit ? 0.6 : undefined}
       style={[
         type[variant],
         { color: toneColors[tone] },

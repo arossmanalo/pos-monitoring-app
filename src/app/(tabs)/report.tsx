@@ -10,7 +10,8 @@ import { useCloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
 import { Badge } from '@/ui/Badge';
 import { DayPicker } from '@/ui/DayPicker';
-import { EmptyState, ListRow, Notice, Panel, Screen, Section, Stat, StatGrid } from '@/ui/layout';
+import { StatTile, TileGrid } from '@/ui/dashboard';
+import { EmptyState, ListRow, Notice, Panel, Screen, Section } from '@/ui/layout';
 import { LoadState } from '@/ui/LoadState';
 import { loadsText } from '@/ui/OrderRow';
 import { Text } from '@/ui/Text';
@@ -49,18 +50,46 @@ export default function DailyReportScreen() {
       ) : (
         <>
           {error !== null && <Notice tone="danger">{error}</Notice>}
-          <StatGrid>
-            <Stat label="Collected" value={formatPeso(report.figures.revenue)} tone="success" note={`Cash ${formatPeso(report.cash)} · GCash ${formatPeso(report.gcash)}`} />
-            <Stat label="Expenses" value={formatPeso(report.figures.expenses)} />
-            <Stat label="Net" value={formatPeso(report.figures.net)} tone={report.figures.net < 0 ? 'danger' : 'default'} />
-            <Stat
+          <TileGrid>
+            <StatTile
+              icon="cash-multiple"
+              tone="success"
+              label="Collected"
+              value={formatPeso(report.figures.revenue)}
+              note={`Cash ${formatPeso(report.cash)} · GCash ${formatPeso(report.gcash)}`}
+            />
+            <StatTile icon="receipt-text-outline" tone="neutral" label="Expenses" value={formatPeso(report.figures.expenses)} />
+            <StatTile
+              icon="scale-balance"
+              tone="accent"
+              label="Net"
+              value={formatPeso(report.figures.net)}
+              valueTone={report.figures.net < 0 ? 'danger' : 'default'}
+              note="Collected minus expenses"
+            />
+            <StatTile
+              icon="clipboard-text-outline"
+              tone="accent"
               label="Orders"
               value={String(report.figures.orders)}
               note={`${loadsText(report.figures.loads)}${report.voidedOrders > 0 ? ` · ${report.voidedOrders} voided` : ''}`}
             />
-            <Stat label="Still owed" value={formatPeso(report.unpaid)} tone={report.unpaid > 0 ? 'danger' : 'default'} note="On this day's orders" />
-            <Stat label="Dryer top-ups" value={formatPeso(report.topUps.amount)} note={count(report.topUps.count, 'top-up', 'top-ups')} />
-          </StatGrid>
+            <StatTile
+              icon="wallet-outline"
+              tone="warning"
+              label="Still owed"
+              value={formatPeso(report.unpaid)}
+              valueTone={report.unpaid > 0 ? 'danger' : 'default'}
+              note="On this day's orders"
+            />
+            <StatTile
+              icon="tumble-dryer"
+              tone="neutral"
+              label="Dryer top-ups"
+              value={formatPeso(report.topUps.amount)}
+              note={count(report.topUps.count, 'top-up', 'top-ups')}
+            />
+          </TileGrid>
           {report.figures.revenueFromEarlierOrders > 0 && (
             <Text variant="caption" tone="muted">
               {`${formatPeso(report.figures.revenueFromEarlierOrders)} of the money collected paid for orders from earlier days.`}

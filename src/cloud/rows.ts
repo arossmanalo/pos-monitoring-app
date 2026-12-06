@@ -52,12 +52,16 @@ export const machineRow = z.object({
   id: z.number(),
   name: z.string(),
   type: machineType,
+  enabled: z.boolean(),
   sort_order: z.number(),
+  run_ends_at: z.number().nullable(),
+  awaiting_start_at: z.number().nullable(),
   run_log_id: z.number().nullable(),
   signal_since: z.number().nullable(),
 });
 export type MachineRow = z.infer<typeof machineRow>;
-export const MACHINE_SELECT = 'select=id,name,type,sort_order,run_log_id,signal_since';
+export const MACHINE_SELECT =
+  'select=id,name,type,enabled,sort_order,run_ends_at,awaiting_start_at,run_log_id,signal_since';
 
 export const eventRow = z.object({
   id: z.number(),

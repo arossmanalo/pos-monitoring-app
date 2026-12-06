@@ -88,11 +88,6 @@ export function Row({
   return <View style={[styles.row, wrap && styles.wrap, style]}>{children}</View>;
 }
 
-/** Figures side by side, wrapping on narrow screens; tops line up whether or not a figure has a note. */
-export function StatGrid({ children }: { children: ReactNode }) {
-  return <View style={styles.statGrid}>{children}</View>;
-}
-
 /** A tappable line in a list. */
 export function ListRow({
   title,
@@ -197,35 +192,6 @@ export function Notice({ tone, children, action }: { tone: NoticeTone; children:
   );
 }
 
-/** A label above a big number. */
-export function Stat({
-  label,
-  value,
-  tone = 'default',
-  note,
-}: {
-  label: string;
-  value: string;
-  tone?: 'default' | 'success' | 'danger';
-  note?: string;
-}) {
-  return (
-    <View style={styles.stat}>
-      <Text variant="label" tone="muted">
-        {label}
-      </Text>
-      <Text variant="figure" tone={tone} numeric>
-        {value}
-      </Text>
-      {note !== undefined && (
-        <Text variant="caption" tone="muted">
-          {note}
-        </Text>
-      )}
-    </View>
-  );
-}
-
 export function Divider() {
   return <View style={styles.dividerLine} />;
 }
@@ -277,6 +243,4 @@ const styles = StyleSheet.create({
     padding: space.md,
     borderRadius: radius.sm,
   },
-  stat: { gap: space.xs, minWidth: 150, flexGrow: 1 },
-  statGrid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: space.md, rowGap: space.xl },
 });

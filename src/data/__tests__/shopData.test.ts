@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { CustomerRow, EventRow, MachineRow, OrderRow, PaymentRow } from '@/cloud/rows';
 import { shopDayRange, shopMidnight } from '@/domain/dates';
 
-import { loadDay, toUnpaid, type ShopSource } from '../shopData';
+import { loadDay, loadDayTotals, machineInUse, toOpenOrders, toUnpaid, type ShopSource } from '../shopData';
 
 const DEC4 = shopMidnight(2026, 11, 4);
 const DEC3 = shopMidnight(2026, 11, 3);
@@ -25,6 +25,21 @@ function order(id: string, placedAt: number, extra: Partial<OrderRow> = {}): Ord
 
 function payment(id: number, orderId: string, amount: number, receivedAt: number): PaymentRow {
   return { id, order_id: orderId, amount, channel: 'CASH', received_at: receivedAt };
+}
+
+function machine(extra: Partial<MachineRow> = {}): MachineRow {
+  return {
+    id: 1,
+    name: 'Washer 1',
+    type: 'WASHER',
+    enabled: true,
+    sort_order: 0,
+    run_ends_at: null,
+    awaiting_start_at: null,
+    run_log_id: null,
+    signal_since: null,
+    ...extra,
+  };
 }
 
 function event(id: number, orderId: string | null, atMs: number, extra: Partial<EventRow> = {}): EventRow {
@@ -108,7 +123,7 @@ describe('loadDay', () => {
       event(11, 'T0001', at(DEC4, 9)),
       event(12, null, at(DEC4, 14), { kind: 'NO_ORDER', employee_name: 'NO_ORDER_STARTER' }),
     ],
-    machines: [{ id: 1, name: 'Washer 1', type: 'WASHER', sort_order: 0, run_log_id: null, signal_since: null }],
+    machines: [machine()],
     customers: [
       { id: 'C-T0001', name: 'Maria' },
       { id: 'C-T0002', name: 'Jun' },
@@ -157,5 +172,65 @@ describe('toUnpaid', () => {
       ['T0004', 'Liza', 20000],
       ['T0005', 'Unknown customer', 22000],
     ]);
+  });
+});
+
+describe('loadDayTotals', () => {
+  const DEC2 = shopMidnight(2026, 11, 2);
+  const tables: Tables = {
+    orders: [
+      order('T0001', at(DEC2, 9)),
+      order('T0002', at(DEC3, 10)),
+      order('T0003', at(DEC4, 11), { voided_at: at(DEC4, 12) }),
+      order('T0009', shopMidnight(2026, 10, 30)),
+    ],
+    payments: [
+      payment(1, 'T0001', 22000, at(DEC2, 9)),
+      payment(2, 'T0002', 10000, at(DEC3, 10)),
+      payment(3, 'T0003', 22000, at(DEC4, 11)),
+      payment(4, 'T0009', 5000, at(DEC4, 15)),
+    ],
+    expenses: [{ id: 'E1', cost: 3000, incurred_at: at(DEC3, 18) }],
+    machine_unlocks: [],
+    machines: [],
+    customers: [],
+  };
+
+  it('gives each day its own money, orders and expenses, oldest first, leaving out voided orders', async () => {
+    const totals = await loadDayTotals(fakeSource(tables), DEC4, 3);
+    expect(totals).toEqual([
+      { day: DEC2, collected: 22000, orders: 1, expenses: 0 },
+      { day: DEC3, collected: 10000, orders: 1, expenses: 3000 },
+      { day: DEC4, collected: 5000, orders: 0, expenses: 0 },
+    ]);
+  });
+});
+
+describe('toOpenOrders', () => {
+  it('lists orders ready for pickup and counts the rest that are not done', () => {
+    const rows = [
+      { ...order('T0001', at(DEC3, 9), { status: 'READY' }), paid: 0, balance: 22000 },
+      { ...order('T0002', at(DEC3, 10), { status: 'WASHING' }), paid: 22000, balance: 0 },
+      { ...order('T0003', at(DEC4, 9)), paid: 0, balance: 22000 },
+      { ...order('T0004', at(DEC4, 10), { status: 'COMPLETED' }), paid: 22000, balance: 0 },
+      { ...order('T0005', at(DEC4, 11), { status: 'READY', voided_at: at(DEC4, 12) }), paid: 0, balance: 22000 },
+    ];
+    const open = toOpenOrders(rows, [{ id: 'C-T0001', name: 'Maria' }]);
+    expect(open.ready.map((o) => [o.id, o.customerName])).toEqual([['T0001', 'Maria']]);
+    expect(open.inProgress).toBe(2);
+  });
+});
+
+describe('machineInUse', () => {
+  const now = at(DEC4, 12);
+  it('is in use while waiting for Start, while its signal is on, or while its countdown runs', () => {
+    expect(machineInUse(machine({ awaiting_start_at: now - 1000 }), now)).toBe(true);
+    expect(machineInUse(machine({ signal_since: now - 60_000 }), now)).toBe(true);
+    expect(machineInUse(machine({ run_ends_at: now + 60_000 }), now)).toBe(true);
+  });
+
+  it('is free once its countdown is over', () => {
+    expect(machineInUse(machine({ run_ends_at: now - 1 }), now)).toBe(false);
+    expect(machineInUse(machine(), now)).toBe(false);
   });
 });

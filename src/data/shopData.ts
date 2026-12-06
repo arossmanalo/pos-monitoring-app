@@ -23,9 +23,14 @@ import {
   type OrderRow,
   type PaymentRow,
 } from '@/cloud/rows';
+import { inList } from '@/cloud/SupabaseReader';
 import { buildDailyReport, type DailyReport, type DayMachineEvent, type DayOrder } from '@/domain/dailyReport';
-import type { TimeRange } from '@/domain/dates';
+import { addShopDays, shopDayRange, type TimeRange } from '@/domain/dates';
+import { isRunning } from '@/domain/machinePolicy';
+import type { Centavos } from '@/domain/money';
 import { balanceDue } from '@/domain/payments';
+import { periodFigures, type ReportData } from '@/domain/reports';
+import { CLOSED_STATUSES } from '@/domain/statuses';
 
 /** The signed-in account's read access to the cloud tables; the session supplies the token. */
 export interface ShopSource {
@@ -163,7 +168,8 @@ export async function loadDay(source: ShopSource, range: TimeRange): Promise<Day
   });
 }
 
-export interface UnpaidOrder {
+/** An order with what has been paid on it and what is still owed, from the `order_balances` view. */
+export interface BalanceOrder {
   id: string;
   customerName: string;
   placedAt: number;
@@ -175,10 +181,10 @@ export interface UnpaidOrder {
   balance: number;
 }
 
-export function toUnpaid(rows: readonly BalanceRow[], customers: readonly CustomerRow[]): UnpaidOrder[] {
+function toBalanceOrders(rows: readonly BalanceRow[], customers: readonly CustomerRow[]): BalanceOrder[] {
   const names = new Map(customers.map((c) => [c.id, c.name]));
   return rows
-    .filter((row) => row.voided_at === null && row.balance > 0)
+    .filter((row) => row.voided_at === null)
     .map((row) => ({
       id: row.id,
       customerName: names.get(row.customer_id) ?? UNKNOWN_CUSTOMER,
@@ -193,11 +199,14 @@ export function toUnpaid(rows: readonly BalanceRow[], customers: readonly Custom
     .sort((a, b) => a.placedAt - b.placedAt || a.id.localeCompare(b.id));
 }
 
-/** Orders that still owe money (not voided), oldest first. */
-export async function loadUnpaid(source: ShopSource): Promise<UnpaidOrder[]> {
+export function toUnpaid(rows: readonly BalanceRow[], customers: readonly CustomerRow[]): BalanceOrder[] {
+  return toBalanceOrders(rows, customers).filter((order) => order.balance > 0);
+}
+
+async function loadBalances(source: ShopSource, filter: string): Promise<{ rows: BalanceRow[]; customers: CustomerRow[] }> {
   const rows = await source.all(
     'order_balances',
-    `${BALANCE_SELECT}&voided_at=is.null&balance=gt.0&order=placed_at.asc,id.asc`,
+    `${BALANCE_SELECT}&voided_at=is.null&${filter}&order=placed_at.asc,id.asc`,
     balanceRow,
   );
   const customers = await source.in(
@@ -207,7 +216,92 @@ export async function loadUnpaid(source: ShopSource): Promise<UnpaidOrder[]> {
     `${CUSTOMER_SELECT}&order=id.asc`,
     customerRow,
   );
+  return { rows, customers };
+}
+
+/** Orders that still owe money (not voided), oldest first. */
+export async function loadUnpaid(source: ShopSource): Promise<BalanceOrder[]> {
+  const { rows, customers } = await loadBalances(source, 'balance=gt.0');
   return toUnpaid(rows, customers);
+}
+
+export interface OpenOrders {
+  /** Washed and folded, waiting for the customer; oldest first. */
+  ready: BalanceOrder[];
+  /** Still pending or washing (or in a status the shop added), not yet ready. */
+  inProgress: number;
+}
+
+export function toOpenOrders(rows: readonly BalanceRow[], customers: readonly CustomerRow[]): OpenOrders {
+  const open = toBalanceOrders(rows, customers).filter((order) => !CLOSED_STATUSES.includes(order.status));
+  const ready = open.filter((order) => order.status === 'READY');
+  return { ready, inProgress: open.length - ready.length };
+}
+
+/** Orders not yet completed or audited, whenever they were placed. */
+export async function loadOpenOrders(source: ShopSource): Promise<OpenOrders> {
+  const { rows, customers } = await loadBalances(source, `status=not.${encodeURIComponent(inList(CLOSED_STATUSES))}`);
+  return toOpenOrders(rows, customers);
+}
+
+export interface DayTotals {
+  /** The day's start (Manila midnight) in epoch ms. */
+  day: number;
+  collected: Centavos;
+  orders: number;
+  expenses: Centavos;
+}
+
+/**
+ * Money collected, orders placed and expenses for each of the `days` shop days ending with the
+ * day starting at `lastDay`, oldest first. Same rules as the POS reports: money on the day it
+ * was paid, nothing from voided orders.
+ */
+export async function loadDayTotals(source: ShopSource, lastDay: number, days: number): Promise<DayTotals[]> {
+  const first = addShopDays(lastDay, -(days - 1));
+  const range = { start: first, end: addShopDays(lastDay, 1) };
+  const [placed, payments, expenses] = await Promise.all([
+    source.all('orders', `${ORDER_SELECT}&${between('placed_at', range)}&order=id.asc`, orderRow),
+    source.all('payments', `${PAYMENT_SELECT}&${between('received_at', range)}&order=id.asc`, paymentRow),
+    source.all('expenses', `${EXPENSE_SELECT}&${between('incurred_at', range)}&order=id.asc`, expenseRow),
+  ]);
+  const placedIds = new Set(placed.map((o) => o.id));
+  const earlier = await source.in(
+    'orders',
+    'id',
+    payments.map((p) => p.order_id).filter((id) => !placedIds.has(id)),
+    `${ORDER_SELECT}&order=id.asc`,
+    orderRow,
+  );
+  const data: ReportData = {
+    orders: [...placed, ...earlier].map((o) => ({
+      id: o.id,
+      placedAt: o.placed_at,
+      loadCount: o.load_count,
+      status: o.status,
+      voided: o.voided_at !== null,
+    })),
+    payments: payments.map((p) => ({ orderId: p.order_id, amount: p.amount, receivedAt: p.received_at })),
+    expenses: expenses.map((e) => ({ cost: e.cost, incurredAt: e.incurred_at })),
+  };
+  return Array.from({ length: days }, (_, i) => {
+    const dayRange = shopDayRange(addShopDays(first, i));
+    const figures = periodFigures(data, dayRange);
+    return { day: dayRange.start, collected: figures.revenue, orders: figures.orders, expenses: figures.expenses };
+  });
+}
+
+/** The machines switched on in the shop, in the order the tablet shows them. */
+export async function loadMachines(source: ShopSource): Promise<MachineRow[]> {
+  return source.all('machines', `${MACHINE_SELECT}&enabled=is.true&order=sort_order.asc,id.asc`, machineRow);
+}
+
+/** In use by the POS's own rule: waiting for Start, running signal on, or countdown left. */
+export function machineInUse(machine: MachineRow, now: number): boolean {
+  return isRunning(
+    { runEndsAt: machine.run_ends_at, signalSince: machine.signal_since, awaitingStartAt: machine.awaiting_start_at },
+    now,
+  );
 }
 
 export interface MachineLog {

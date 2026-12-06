@@ -4,7 +4,8 @@ import { statusLabel } from '@/domain/statuses';
 import { loadUnpaid } from '@/data/shopData';
 import { useCloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
-import { EmptyState, ListRow, Notice, Panel, Screen, Section, Stat, StatGrid } from '@/ui/layout';
+import { StatTile, TileGrid } from '@/ui/dashboard';
+import { EmptyState, ListRow, Notice, Panel, Screen, Section } from '@/ui/layout';
 import { LoadState } from '@/ui/LoadState';
 import { loadsText } from '@/ui/OrderRow';
 import { Text } from '@/ui/Text';
@@ -32,10 +33,25 @@ export default function Unpaid() {
   return (
     <Screen onRefresh={reload} refreshing={refreshing}>
       {error !== null && <Notice tone="danger">{error}</Notice>}
-      <StatGrid>
-        <Stat label="Owed in total" value={formatPeso(owed)} tone={owed > 0 ? 'danger' : 'default'} />
-        <Stat label="Unpaid orders" value={String(data.length)} />
-      </StatGrid>
+      <TileGrid>
+        <StatTile
+          icon="wallet-outline"
+          tone="warning"
+          label="Owed in total"
+          value={formatPeso(owed)}
+          valueTone={owed > 0 ? 'danger' : 'default'}
+        />
+        <StatTile icon="clipboard-alert-outline" tone="accent" label="Unpaid orders" value={String(data.length)} />
+        {data.length > 0 && (
+          <StatTile
+            icon="calendar-clock"
+            tone="neutral"
+            label="Oldest unpaid"
+            value={data[0].id}
+            note={`${formatShopDate(data[0].placedAt)}, ${daysAgo(data[0].placedAt, now)}`}
+          />
+        )}
+      </TileGrid>
       <Section title="Unpaid orders" description="Oldest first. Voided orders are left out.">
         {data.length === 0 ? (
           <EmptyState icon="check-circle-outline" title="Nothing is owed" body="Every order that is not voided is fully paid." />

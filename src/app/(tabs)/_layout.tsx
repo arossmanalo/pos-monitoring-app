@@ -45,7 +45,7 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: tabIcon('cash-register') }} />
+      <Tabs.Screen name="index" options={{ title: 'Home', headerTitle: 'Laundry Monitor', tabBarIcon: tabIcon('view-dashboard-outline') }} />
       <Tabs.Screen name="unpaid" options={{ title: 'Unpaid', tabBarIcon: tabIcon('account-cash-outline') }} />
       <Tabs.Screen name="machines" options={{ title: 'Machines', tabBarIcon: tabIcon('washing-machine') }} />
       <Tabs.Screen name="report" options={{ title: 'Daily report', tabBarIcon: tabIcon('file-chart-outline') }} />
