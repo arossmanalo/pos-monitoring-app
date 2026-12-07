@@ -10,6 +10,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AccountProvider, useAccount } from '@/state/account';
+import { LiveProvider } from '@/state/live';
 import { Button } from '@/ui/Button';
 import { Text } from '@/ui/Text';
 import { colors, space } from '@/ui/theme';
@@ -66,7 +67,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <AccountProvider>
-        <Gate />
+        <LiveProvider>
+          <Gate />
+        </LiveProvider>
       </AccountProvider>
     </SafeAreaProvider>
   );

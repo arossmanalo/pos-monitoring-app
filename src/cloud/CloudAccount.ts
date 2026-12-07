@@ -117,12 +117,18 @@ export class CloudAccount {
     return this.renewing;
   }
 
-  private async withToken<T>(read: (accessToken: string) => Promise<T>): Promise<T> {
+  /** An access token that stays valid for at least `marginMs` more, renewed first if needed. */
+  async accessToken(marginMs = RENEW_MARGIN_MS): Promise<string> {
     const current = this.session;
     if (current === null) throw new CloudError('auth', 'Sign in to see the shop.');
-    const session = current.expiresAt - RENEW_MARGIN_MS <= this.now() ? await this.renew() : current;
+    const session = current.expiresAt - marginMs <= this.now() ? await this.renew() : current;
+    return session.accessToken;
+  }
+
+  private async withToken<T>(read: (accessToken: string) => Promise<T>): Promise<T> {
+    const token = await this.accessToken();
     try {
-      return await read(session.accessToken);
+      return await read(token);
     } catch (error) {
       if (!(error instanceof CloudError) || error.kind !== 'auth') throw error;
       // The token was refused early (revoked, or the clock is off): renew once and try again.

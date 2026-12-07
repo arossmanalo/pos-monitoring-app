@@ -14,6 +14,7 @@ Owner-only, read-only Android app for our family laundry shop. It signs in to th
 - `src/cloud/`: `SupabaseReader.ts` (plain `fetch` to Supabase Auth and PostgREST, every list read in pages of 1000, the most Supabase returns), `rows.ts` (zod schemas of the cloud columns used), `CloudAccount.ts` (session, renewal, and the `cloud_members` check that refuses accounts not let in).
 - `src/data/shopData.ts`: the queries each screen needs, and `assembleDay`, which turns cloud rows into the POS daily report. Amount paid and balance are summed from `payments`; the unpaid list reads the `order_balances` view.
 - `src/state/account.tsx` keeps the refresh token in `expo-secure-store`; `useCloudData` loads a screen's data on focus and on pull-to-refresh.
+- Live updates: `src/cloud/LiveChanges.ts` keeps a Supabase Realtime socket (plain WebSocket, Phoenix protocol) subscribed to `postgres_changes` on the shop tables and uses each event only as a "something changed" signal. `src/state/live.tsx` runs it while signed in with the app in front; `useCloudData` reloads the open screen about 1.5 s after a burst of changes, after a reconnect, and on resume. It counts as live only after Supabase's `system` ok for the subscription. It needs the `supabase_realtime` publication block at the end of the POS repo's `supabase/schema.sql`; without it the link retries with growing waits and Home says live updates are paused.
 - Checks: `npm run check` (typecheck, lint, tests). On this PC PowerShell blocks `npm`; use `npm.cmd`.
 
 ## Cloud setup

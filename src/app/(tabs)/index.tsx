@@ -23,6 +23,7 @@ import {
   machineInUse,
   type ShopSource,
 } from '@/data/shopData';
+import { useLive } from '@/state/live';
 import { useCloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
 import { BarChart, HeroCard, StatTile, TileGrid } from '@/ui/dashboard';
@@ -39,6 +40,12 @@ function latestText(latest: number | null, now: number): string {
   const when = isSameShopDay(latest, now) ? formatShopTime(latest) : formatShopDateTime(latest);
   return `Latest from the tablet: ${when}`;
 }
+
+const LIVE_TEXT = {
+  live: 'Live: updates by itself when the tablet uploads',
+  connecting: 'Connecting for live updates…',
+  offline: 'Live updates paused. Pull down to refresh.',
+} as const;
 
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -61,6 +68,7 @@ export default function Home() {
     [day],
   );
   const { data, error, loading, refreshing, reload } = useCloudData(`home:${day}`, load);
+  const live = useLive();
 
   const header = (
     <ScreenHeader
@@ -73,6 +81,9 @@ export default function Home() {
               {latestText(data[6], now)}
             </Text>
           )}
+          <Text variant="caption" tone={live.status === 'live' ? 'success' : 'muted'}>
+            {LIVE_TEXT[live.status]}
+          </Text>
         </View>
       }
       right={<SignOutButton />}

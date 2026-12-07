@@ -24,6 +24,8 @@ export type AccountState =
 interface AccountContextValue {
   state: AccountState;
   source: ShopSource;
+  /** A token that stays valid for at least `marginMs` more (for the live updates link). */
+  accessToken(marginMs?: number): Promise<string>;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   retry(): void;
@@ -80,6 +82,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     [account],
   );
 
+  const accessToken = useCallback(
+    (marginMs?: number) => (account === null ? notSetUp() : account.accessToken(marginMs)),
+    [account],
+  );
+
   const signOut = useCallback(async () => {
     if (account === null) return;
     try {
@@ -94,6 +101,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       source: account?.source ?? unavailableSource,
+      accessToken,
       signIn,
       signOut,
       retry: () => {
@@ -101,7 +109,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         setAttempt((n) => n + 1);
       },
     }),
-    [state, account, signIn, signOut],
+    [state, account, accessToken, signIn, signOut],
   );
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
