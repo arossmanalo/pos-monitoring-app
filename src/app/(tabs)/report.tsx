@@ -60,7 +60,7 @@ export default function DailyReportScreen() {
               value={formatPeso(report.figures.revenue)}
               note={`Cash ${formatPeso(report.cash)} · GCash ${formatPeso(report.gcash)}`}
             />
-            <StatTile icon="receipt-text-outline" tone="neutral" label="Expenses" value={formatPeso(report.figures.expenses)} />
+            <StatTile icon="receipt-text-outline" tone="lime" label="Expenses" value={formatPeso(report.figures.expenses)} />
             <StatTile
               icon="scale-balance"
               tone="accent"
@@ -71,7 +71,7 @@ export default function DailyReportScreen() {
             />
             <StatTile
               icon="clipboard-text-outline"
-              tone="accent"
+              tone="teal"
               label="Orders"
               value={String(report.figures.orders)}
               note={`${loadsText(report.figures.loads)}${report.voidedOrders > 0 ? ` · ${report.voidedOrders} voided` : ''}`}
@@ -86,7 +86,7 @@ export default function DailyReportScreen() {
             />
             <StatTile
               icon="tumble-dryer"
-              tone="neutral"
+              tone="coral"
               label="Dryer top-ups"
               value={formatPeso(report.topUps.amount)}
               note={count(report.topUps.count, 'top-up', 'top-ups')}

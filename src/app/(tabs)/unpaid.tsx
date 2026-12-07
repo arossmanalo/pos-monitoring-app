@@ -48,7 +48,7 @@ export default function Unpaid() {
         {data.length > 0 && (
           <StatTile
             icon="calendar-clock"
-            tone="neutral"
+            tone="coral"
             label="Oldest unpaid"
             value={data[0].id}
             note={`${formatShopDate(data[0].placedAt)}, ${daysAgo(data[0].placedAt, now)}`}

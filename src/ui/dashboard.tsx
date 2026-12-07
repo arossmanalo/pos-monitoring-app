@@ -6,14 +6,17 @@ import type { IconName } from './Button';
 import { Text } from './Text';
 import { colors, radius, space } from './theme';
 
-export type TileTone = 'accent' | 'success' | 'warning' | 'danger' | 'neutral';
+export type TileTone = 'accent' | 'success' | 'warning' | 'danger' | 'teal' | 'coral' | 'lime';
 
+/** Each tile is filled with a light tint; its icon sits on white in the strong shade. */
 const tileTones: Record<TileTone, { bg: string; fg: string }> = {
   accent: { bg: colors.accentSoft, fg: colors.accent },
   success: { bg: colors.successSoft, fg: colors.success },
   warning: { bg: colors.warningSoft, fg: colors.warning },
   danger: { bg: colors.dangerSoft, fg: colors.danger },
-  neutral: { bg: colors.surfaceSunken, fg: colors.textMuted },
+  teal: { bg: colors.tealSoft, fg: colors.teal },
+  coral: { bg: colors.coralSoft, fg: colors.coral },
+  lime: { bg: colors.limeSoft, fg: colors.lime },
 };
 
 const GRID_GAP = space.md;
@@ -39,13 +42,13 @@ function Tappable({
   label,
   onPress,
   style,
-  pressedColor,
+  pressedStyle,
   children,
 }: {
   label: string;
   onPress?: () => void;
   style: (ViewStyle | false)[];
-  pressedColor: string;
+  pressedStyle: ViewStyle;
   children: ReactNode;
 }) {
   if (onPress === undefined) {
@@ -60,7 +63,7 @@ function Tappable({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [...style, pressed && { backgroundColor: pressedColor }]}
+      style={({ pressed }) => [...style, pressed && pressedStyle]}
     >
       {children}
     </Pressable>
@@ -68,12 +71,12 @@ function Tappable({
 }
 
 /**
- * One figure on the dashboard: an icon in its tone beside what it is, then the figure and a short
- * note. `alert` tints the whole tile for something the owner should look at now.
+ * One figure on the dashboard on a light tint of its tone: an icon beside what it is, then the
+ * figure and a short note. `alert` marks something the owner should look at now (danger tone).
  */
 export function StatTile({
   icon,
-  tone = 'neutral',
+  tone = 'accent',
   label,
   value,
   valueTone = 'default',
@@ -95,11 +98,11 @@ export function StatTile({
     <Tappable
       label={[label, value, note].filter((part) => part !== undefined).join('. ')}
       onPress={onPress}
-      style={[styles.tile, alert && styles.tileAlert]}
-      pressedColor={colors.surfaceSunken}
+      style={[styles.tile, { backgroundColor: (alert ? tileTones.danger : look).bg }]}
+      pressedStyle={styles.tilePressed}
     >
       <View style={styles.tileTop}>
-        <View style={[styles.iconBox, { backgroundColor: alert ? colors.surface : look.bg }]}>
+        <View style={styles.iconBox}>
           <MaterialCommunityIcons name={icon} size={18} color={look.fg} />
         </View>
         <Text variant="label" tone="muted" numberOfLines={2} style={styles.flex}>
@@ -192,7 +195,7 @@ export function HeroCard({
       label={`${label}. ${value}. ${note}`}
       onPress={onPress}
       style={[styles.hero]}
-      pressedColor={colors.accentPressed}
+      pressedStyle={styles.heroPressed}
     >
       <View style={styles.tileText}>
         <Text variant="label" tone="onAccentMuted">
@@ -221,16 +224,16 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     gap: space.md,
     padding: space.lg,
-    backgroundColor: colors.surface,
     borderRadius: radius.md,
   },
-  tileAlert: { backgroundColor: colors.dangerSoft },
+  tilePressed: { opacity: 0.75 },
   // Room for a two-line label, so figures in neighbouring tiles line up.
   tileTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 40 },
   iconBox: {
     width: 32,
     height: 32,
     borderRadius: radius.sm,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -241,6 +244,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     borderRadius: radius.md,
   },
+  heroPressed: { backgroundColor: colors.accentPressed },
   chart: { gap: space.xs },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   barSlot: { flex: 1, justifyContent: 'flex-end' },

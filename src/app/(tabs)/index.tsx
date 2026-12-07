@@ -173,14 +173,14 @@ export default function Home() {
         />
         <StatTile
           icon="progress-clock"
-          tone="accent"
+          tone="coral"
           label="Not done yet"
           value={String(open.inProgress)}
           note="Pending or washing"
         />
         <StatTile
           icon="washing-machine"
-          tone="accent"
+          tone="teal"
           label="Machines in use"
           value={`${inUse.length}/${machines.length}`}
           note={inUse.length === 0 ? 'All free' : inUse.map((m) => m.name).join(', ')}
@@ -188,7 +188,7 @@ export default function Home() {
         />
         <StatTile
           icon="receipt-text-outline"
-          tone="neutral"
+          tone="lime"
           label="Expenses today"
           value={formatPeso(figures.expenses)}
           note={`Net ${formatPeso(figures.net)}`}

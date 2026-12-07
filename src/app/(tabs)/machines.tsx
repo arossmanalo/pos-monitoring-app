@@ -111,7 +111,7 @@ export default function Machines() {
         <TileGrid>
           <StatTile
             icon="washing-machine"
-            tone="accent"
+            tone="teal"
             label="In use now"
             value={`${inUse.length}/${inService.length}`}
             note={inUse.length === 0 ? 'All free' : inUse.map((m) => m.name).join(', ')}
@@ -125,7 +125,7 @@ export default function Machines() {
           />
           <StatTile
             icon="alert-octagon-outline"
-            tone={data.alerts.length > 0 ? 'danger' : 'neutral'}
+            tone={data.alerts.length > 0 ? 'danger' : 'accent'}
             label="Runs without an order"
             value={String(data.alerts.length)}
             valueTone={data.alerts.length > 0 ? 'danger' : 'default'}

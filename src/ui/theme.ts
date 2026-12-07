@@ -24,6 +24,13 @@ export const colors = {
   warningSoft: '#FCF0DA',
   danger: '#B42318',
   dangerSoft: '#FCE9E7',
+  /** Extra tints so neighbouring dashboard tiles can each have their own colour. */
+  teal: '#0E716C',
+  tealSoft: '#DDF2EF',
+  coral: '#AE4419',
+  coralSoft: '#FCEBE2',
+  lime: '#4C6614',
+  limeSoft: '#ECF3D8',
 } as const;
 
 export const space = {
