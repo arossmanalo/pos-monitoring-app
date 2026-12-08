@@ -31,6 +31,6 @@ Owner-only, read-only Android app for our family laundry shop. It signs in to th
 
 ## Updating the app (EAS Update)
 
-- Over-the-air updates come from EAS project `@arossmanalo/pos-monitoring-app` on channel `production` (`updates` in `app.json`, with `expo-channel-name` in `requestHeaders` because the APK is built locally). The app checks when it opens and runs a downloaded update from the next start.
+- Over-the-air updates come from EAS project `@arossmanalo/pos-monitoring-app` on channel `production` (`updates` in `app.json`, with `expo-channel-name` in `requestHeaders` because the APK is built locally). The app checks when it opens and runs a downloaded update from the next start. About this app at the bottom of Home (`src/ui/AppUpdates.tsx`) shows the running update, and Check for updates applies a new one at once.
 - JavaScript-only changes: run checks, commit, then from the project folder in bash load `.env` and publish: `set -a; . ./.env; set +a` then `npx eas-cli@latest update --channel production --environment production --platform android --message "<what changed>"`. `eas update` does not read `.env` by itself; check the export in `dist/` contains the Supabase URL, or the update ships with no cloud setup. It bundles the working tree, so publish only committed, checked code.
 - Native changes (a new native package, `app.json` plugins or permissions, an Expo SDK upgrade) need a new APK: bump `version` in `app.json` first. `runtimeVersion` follows it (`appVersion` policy), so old APKs never get JavaScript they cannot run.

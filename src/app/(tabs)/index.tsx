@@ -27,6 +27,7 @@ import {
 import { useLive } from '@/state/live';
 import { useCloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
+import { AppUpdatesSection } from '@/ui/AppUpdates';
 import { BarChart, HeroCard, StatTile, TileGrid } from '@/ui/dashboard';
 import { EmptyState, ListRow, Notice, Panel, Screen, ScreenHeader, Section } from '@/ui/layout';
 import { LoadState } from '@/ui/LoadState';
@@ -241,6 +242,8 @@ export default function Home() {
           </Panel>
         )}
       </Section>
+
+      <AppUpdatesSection />
     </Screen>
   );
 }
