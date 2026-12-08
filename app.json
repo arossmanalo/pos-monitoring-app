@@ -4,9 +4,14 @@
     "slug": "pos-monitoring-app",
     "version": "1.0.0",
     "orientation": "default",
+    "icon": "./assets/icon.png",
     "scheme": "laundrymonitor",
     "android": {
       "package": "com.arlaundry.monitor",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundColor": "#06296A"
+      },
       "predictiveBackGestureEnabled": false,
       "runtimeVersion": {
         "policy": "appVersion"
