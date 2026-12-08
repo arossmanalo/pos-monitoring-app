@@ -21,15 +21,27 @@ const tileTones: Record<TileTone, { bg: string; fg: string }> = {
 
 const GRID_GAP = space.md;
 
-/** Tiles in two columns on a phone and three on a tablet (dashboards here have three or six). */
+/**
+ * Tiles in two columns on a phone and three on a tablet. A tile left alone on the last row takes
+ * the full width rather than leaving a gap beside it.
+ */
 export function TileGrid({ children }: { children: ReactNode }) {
   const [width, setWidth] = useState(0);
   const columns = width >= 560 ? 3 : 2;
   const tileWidth = width === 0 ? undefined : Math.floor((width - GRID_GAP * (columns - 1)) / columns);
+  const tiles = Children.toArray(children);
+  const loneLast = tiles.length % columns === 1;
   return (
     <View style={styles.grid} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-      {Children.toArray(children).map((child, i) => (
-        <View key={i} style={tileWidth === undefined ? styles.cellUnmeasured : { width: tileWidth }}>
+      {tiles.map((child, i) => (
+        <View
+          key={i}
+          style={
+            tileWidth === undefined
+              ? styles.cellUnmeasured
+              : { width: loneLast && i === tiles.length - 1 ? width : tileWidth }
+          }
+        >
           {child}
         </View>
       ))}

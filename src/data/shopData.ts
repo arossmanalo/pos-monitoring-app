@@ -304,6 +304,23 @@ export function machineInUse(machine: MachineRow, now: number): boolean {
   );
 }
 
+export interface MachineUse {
+  inUse: MachineRow[];
+  total: number;
+}
+
+/** How many machines of one type are in use, out of those of that type. */
+export function machineUse(machines: readonly MachineRow[], type: MachineRow['type'], now: number): MachineUse {
+  const ofType = machines.filter((m) => m.type === type);
+  return { inUse: ofType.filter((m) => machineInUse(m, now)), total: ofType.length };
+}
+
+/** The names of those in use, or that all are free. */
+export function machineUseNote(use: MachineUse): string {
+  if (use.total === 0) return 'None set up';
+  return use.inUse.length === 0 ? 'All free' : use.inUse.map((m) => m.name).join(', ');
+}
+
 export interface MachineLog {
   /** Runs without an order that nobody has marked as checked on the tablet yet, newest first. */
   alerts: EventRow[];

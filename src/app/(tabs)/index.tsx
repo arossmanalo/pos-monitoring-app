@@ -20,7 +20,8 @@ import {
   loadMachines,
   loadOpenOrders,
   loadUnpaid,
-  machineInUse,
+  machineUse,
+  machineUseNote,
   type ShopSource,
 } from '@/data/shopData';
 import { useLive } from '@/state/live';
@@ -104,7 +105,8 @@ export default function Home() {
   const booked = view.placedOrders.filter((o) => !o.voided).reduce((sum, o) => sum + o.total, 0);
   const owed = unpaid.reduce((sum, o) => sum + o.balance, 0);
   const owedOnReady = open.ready.reduce((sum, o) => sum + o.balance, 0);
-  const inUse = machines.filter((m) => machineInUse(m, now));
+  const washers = machineUse(machines, 'WASHER', now);
+  const dryers = machineUse(machines, 'DRYER', now);
   const weekCollected = trend.reduce((sum, d) => sum + d.collected, 0);
   const weekOrders = trend.reduce((sum, d) => sum + d.orders, 0);
   const bars = trend.map((d) => ({ label: shopWeekday(d.day), value: d.collected, highlight: d.day === day }));
@@ -181,9 +183,17 @@ export default function Home() {
         <StatTile
           icon="washing-machine"
           tone="teal"
-          label="Machines in use"
-          value={`${inUse.length}/${machines.length}`}
-          note={inUse.length === 0 ? 'All free' : inUse.map((m) => m.name).join(', ')}
+          label="Washers in use"
+          value={`${washers.inUse.length}/${washers.total}`}
+          note={machineUseNote(washers)}
+          onPress={() => router.navigate('/machines')}
+        />
+        <StatTile
+          icon="tumble-dryer"
+          tone="accent"
+          label="Dryers in use"
+          value={`${dryers.inUse.length}/${dryers.total}`}
+          note={machineUseNote(dryers)}
           onPress={() => router.navigate('/machines')}
         />
         <StatTile

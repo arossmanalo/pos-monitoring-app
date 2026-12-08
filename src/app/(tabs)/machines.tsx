@@ -5,7 +5,7 @@ import type { EventRow, MachineRow } from '@/cloud/rows';
 import { formatShopDate, formatShopDateTime, formatShopTime, shopDayRange, startOfShopDay } from '@/domain/dates';
 import { formatRunLength, loggedRunTime } from '@/domain/machinePolicy';
 import { formatPeso } from '@/domain/money';
-import { loadMachineLog, machineInUse, type ShopSource } from '@/data/shopData';
+import { loadMachineLog, machineUse, machineUseNote, type ShopSource } from '@/data/shopData';
 import { useCloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
 import { Badge, StartResultBadge } from '@/ui/Badge';
@@ -100,7 +100,8 @@ export default function Machines() {
   const inService = (data?.machines ?? [])
     .filter((m) => m.enabled)
     .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
-  const inUse = inService.filter((m) => machineInUse(m, now));
+  const washers = machineUse(inService, 'WASHER', now);
+  const dryers = machineUse(inService, 'DRYER', now);
   const orderStarts = (data?.entries ?? []).filter((e) => e.kind === 'ORDER' && e.result === 'ACKED').length;
 
   return (
@@ -112,9 +113,16 @@ export default function Machines() {
           <StatTile
             icon="washing-machine"
             tone="teal"
-            label="In use now"
-            value={`${inUse.length}/${inService.length}`}
-            note={inUse.length === 0 ? 'All free' : inUse.map((m) => m.name).join(', ')}
+            label="Washers in use"
+            value={`${washers.inUse.length}/${washers.total}`}
+            note={machineUseNote(washers)}
+          />
+          <StatTile
+            icon="tumble-dryer"
+            tone="accent"
+            label="Dryers in use"
+            value={`${dryers.inUse.length}/${dryers.total}`}
+            note={machineUseNote(dryers)}
           />
           <StatTile
             icon="play-circle-outline"

@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { CustomerRow, EventRow, MachineRow, OrderRow, PaymentRow } from '@/cloud/rows';
 import { shopDayRange, shopMidnight } from '@/domain/dates';
 
-import { loadDay, loadDayTotals, machineInUse, toOpenOrders, toUnpaid, type ShopSource } from '../shopData';
+import { loadDay, loadDayTotals, machineInUse, machineUse, toOpenOrders, toUnpaid, type ShopSource } from '../shopData';
 
 const DEC4 = shopMidnight(2026, 11, 4);
 const DEC3 = shopMidnight(2026, 11, 3);
@@ -232,5 +232,25 @@ describe('machineInUse', () => {
   it('is free once its countdown is over', () => {
     expect(machineInUse(machine({ run_ends_at: now - 1 }), now)).toBe(false);
     expect(machineInUse(machine(), now)).toBe(false);
+  });
+});
+
+describe('machineUse', () => {
+  const now = at(DEC4, 12);
+  const machines = [
+    machine({ id: 1, name: 'Washer 1', run_ends_at: now + 60_000 }),
+    machine({ id: 2, name: 'Washer 2' }),
+    machine({ id: 3, name: 'Dryer 1', type: 'DRYER', signal_since: now - 60_000 }),
+    machine({ id: 4, name: 'Dryer 2', type: 'DRYER', awaiting_start_at: now - 1000 }),
+    machine({ id: 5, name: 'Dryer 3', type: 'DRYER' }),
+  ];
+
+  it('counts washers and dryers apart', () => {
+    const washers = machineUse(machines, 'WASHER', now);
+    const dryers = machineUse(machines, 'DRYER', now);
+    expect(washers.inUse.map((m) => m.name)).toEqual(['Washer 1']);
+    expect(washers.total).toBe(2);
+    expect(dryers.inUse.map((m) => m.name)).toEqual(['Dryer 1', 'Dryer 2']);
+    expect(dryers.total).toBe(3);
   });
 });
