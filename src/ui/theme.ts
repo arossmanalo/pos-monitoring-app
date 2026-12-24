@@ -33,6 +33,9 @@ export const colors = {
   limeSoft: '#ECF3D8',
 } as const;
 
+/** Machine run time, from unused to running the whole square. */
+export const runTimeLevels = ['#E3E9F2', '#B4E2C7', '#6CC797', '#2F9E68', '#0F6B41'] as const;
+
 export const space = {
   xs: 4,
   sm: 8,

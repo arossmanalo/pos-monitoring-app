@@ -4,8 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { describeRun, type DayCheck, type MachineDay } from '@/domain/dailyReport';
 import { shopDayRange, startOfShopDay } from '@/domain/dates';
 import { MACHINE_TYPE_LABELS } from '@/domain/machinePolicy';
+import { machineUseDay } from '@/domain/machineUse';
 import { formatPeso } from '@/domain/money';
-import { loadDay, type ShopSource } from '@/data/shopData';
+import { loadDay, loadMachineUse, type ShopSource } from '@/data/shopData';
 import { useCloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
 import { Badge } from '@/ui/Badge';
@@ -14,6 +15,7 @@ import { StatTile, TileGrid } from '@/ui/dashboard';
 import { EmptyState, ListRow, Notice, Panel, Screen, ScreenHeader, Section } from '@/ui/layout';
 import { SignOutButton } from '@/ui/SignOutButton';
 import { LoadState } from '@/ui/LoadState';
+import { MachineUseGrid } from '@/ui/MachineUseGrid';
 import { loadsText } from '@/ui/OrderRow';
 import { Text } from '@/ui/Text';
 import { space } from '@/ui/theme';
@@ -39,9 +41,17 @@ function machineSummary(machine: MachineDay): string {
 export default function DailyReportScreen() {
   const now = useNow();
   const [day, setDay] = useState(() => startOfShopDay(Date.now()));
-  const load = useCallback((source: ShopSource) => loadDay(source, shopDayRange(day)), [day]);
+  const load = useCallback(
+    async (source: ShopSource) => {
+      const range = shopDayRange(day);
+      const [view, machineUse] = await Promise.all([loadDay(source, range), loadMachineUse(source, range)]);
+      return { report: view.report, machineUse };
+    },
+    [day],
+  );
   const { data, error, loading, refreshing, reload } = useCloudData(`report:${day}`, load);
   const report = data?.report;
+  const use = data === null ? null : machineUseDay({ ...data.machineUse, now });
 
   return (
     <Screen onRefresh={reload} refreshing={refreshing}>
@@ -107,6 +117,15 @@ export default function DailyReportScreen() {
               ))}
             </View>
           </Section>
+
+          {use !== null && (
+            <Section
+              title="Machine run time"
+              description="Each square is part of the day; the darker it is, the longer the machine ran."
+            >
+              <MachineUseGrid use={use} now={now} />
+            </Section>
+          )}
 
           <Section title="Orders and their loads">
             {report.orders.length === 0 ? (

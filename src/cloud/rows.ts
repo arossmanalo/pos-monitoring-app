@@ -54,6 +54,7 @@ export const machineRow = z.object({
   type: machineType,
   enabled: z.boolean(),
   sort_order: z.number(),
+  run_minutes: z.number(),
   run_ends_at: z.number().nullable(),
   awaiting_start_at: z.number().nullable(),
   run_log_id: z.number().nullable(),
@@ -61,7 +62,12 @@ export const machineRow = z.object({
 });
 export type MachineRow = z.infer<typeof machineRow>;
 export const MACHINE_SELECT =
-  'select=id,name,type,enabled,sort_order,run_ends_at,awaiting_start_at,run_log_id,signal_since';
+  'select=id,name,type,enabled,sort_order,run_minutes,run_ends_at,awaiting_start_at,run_log_id,signal_since';
+
+/** A shop setting; the value is JSON text, checked by whoever reads the setting. */
+export const settingRow = z.object({ key: z.string(), value: z.string() });
+export type SettingRow = z.infer<typeof settingRow>;
+export const SETTING_SELECT = 'select=key,value';
 
 export const eventRow = z.object({
   id: z.number(),

@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import {
   BALANCE_SELECT,
@@ -15,6 +15,8 @@ import {
   orderRow,
   PAYMENT_SELECT,
   paymentRow,
+  SETTING_SELECT,
+  settingRow,
   type BalanceRow,
   type CustomerRow,
   type EventRow,
@@ -22,14 +24,17 @@ import {
   type MachineRow,
   type OrderRow,
   type PaymentRow,
+  type SettingRow,
 } from '@/cloud/rows';
-import { inList } from '@/cloud/SupabaseReader';
+import { CloudError, inList } from '@/cloud/SupabaseReader';
 import { buildDailyReport, type DailyReport, type DayMachineEvent, type DayOrder } from '@/domain/dailyReport';
 import { addShopDays, shopDayRange, type TimeRange } from '@/domain/dates';
 import { isRunning } from '@/domain/machinePolicy';
+import type { MachineUseInput } from '@/domain/machineUse';
 import type { Centavos } from '@/domain/money';
 import { balanceDue } from '@/domain/payments';
 import { periodFigures, type ReportData } from '@/domain/reports';
+import { DEFAULT_IDLE_ALERT_MINUTES, DEFAULT_OPENING_HOURS, isValidOpeningHours } from '@/domain/shopHours';
 import { CLOSED_STATUSES } from '@/domain/statuses';
 
 /** The signed-in account's read access to the cloud tables; the session supplies the token. */
@@ -319,6 +324,58 @@ export function machineUse(machines: readonly MachineRow[], type: MachineRow['ty
 export function machineUseNote(use: MachineUse): string {
   if (use.total === 0) return 'None set up';
   return use.inUse.length === 0 ? 'All free' : use.inUse.map((m) => m.name).join(', ');
+}
+
+const openingHours = z
+  .array(z.object({ open: z.number(), close: z.number() }).nullable())
+  .refine(isValidOpeningHours);
+
+/** One shop setting, or the POS's own default while the tablet has never changed (or sent) it. */
+function setting<T>(rows: readonly SettingRow[], key: string, shape: z.ZodType<T>, fallback: T): T {
+  const row = rows.find((r) => r.key === key);
+  if (row === undefined) return fallback;
+  let value: unknown;
+  try {
+    value = JSON.parse(row.value);
+  } catch {
+    value = undefined; // Not JSON: refused by the shape below.
+  }
+  const parsed = shape.safeParse(value);
+  if (!parsed.success) {
+    throw new CloudError('server', `The shop's ${key} setting is not in the shape this app expects. Update the app.`);
+  }
+  return parsed.data;
+}
+
+/** What the run-time grid is worked out from; the screen adds the time, so a run going on now keeps growing. */
+export type MachineUseData = Omit<MachineUseInput, 'now'>;
+
+/** The machines' run times on one shop day, with the opening hours they are judged against. */
+export async function loadMachineUse(source: ShopSource, range: TimeRange): Promise<MachineUseData> {
+  // The day's rows, the day before's, and any older start whose run reached into this day.
+  const reaches = `at=lt.${range.end}&or=(at.gte.${addShopDays(range.start, -1)},run_ended_at.gte.${range.start})`;
+  const [log, machines, settings] = await Promise.all([
+    source.all('machine_unlocks', `${EVENT_SELECT}&${reaches}&order=id.asc`, eventRow),
+    source.all('machines', `${MACHINE_SELECT}&order=id.asc`, machineRow),
+    source.in('settings', 'key', ['openingHours', 'idleAlertMinutes', 'realTimeSync'], `${SETTING_SELECT}&order=key.asc`, settingRow),
+  ]);
+  return {
+    range,
+    hours: setting(settings, 'openingHours', openingHours, [...DEFAULT_OPENING_HOURS]),
+    idleAlertMinutes: setting(settings, 'idleAlertMinutes', z.number().positive(), DEFAULT_IDLE_ALERT_MINUTES),
+    syncOn: setting(settings, 'realTimeSync', z.boolean(), false),
+    machines: machines.map((m) => ({
+      id: m.id,
+      name: m.name,
+      type: m.type,
+      enabled: m.enabled,
+      runMinutes: m.run_minutes,
+      runLogId: m.run_log_id,
+      signalSince: m.signal_since,
+      awaitingStartAt: m.awaiting_start_at,
+    })),
+    log: log.map((row) => ({ ...toEvent(row), runStartedAt: row.run_started_at, runEndedAt: row.run_ended_at })),
+  };
 }
 
 export interface MachineLog {

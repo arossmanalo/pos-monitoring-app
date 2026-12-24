@@ -1,9 +1,11 @@
 import type { z } from 'zod';
 
-import type { CustomerRow, EventRow, MachineRow, OrderRow, PaymentRow } from '@/cloud/rows';
+import type { CustomerRow, EventRow, MachineRow, OrderRow, PaymentRow, SettingRow } from '@/cloud/rows';
 import { shopDayRange, shopMidnight } from '@/domain/dates';
+import { machineUseDay } from '@/domain/machineUse';
+import { DEFAULT_OPENING_HOURS } from '@/domain/shopHours';
 
-import { loadDay, loadDayTotals, machineInUse, machineUse, toOpenOrders, toUnpaid, type ShopSource } from '../shopData';
+import { loadDay, loadDayTotals, loadMachineUse, machineInUse, machineUse, toOpenOrders, toUnpaid, type ShopSource } from '../shopData';
 
 const DEC4 = shopMidnight(2026, 11, 4);
 const DEC3 = shopMidnight(2026, 11, 3);
@@ -34,6 +36,7 @@ function machine(extra: Partial<MachineRow> = {}): MachineRow {
     type: 'WASHER',
     enabled: true,
     sort_order: 0,
+    run_minutes: 40,
     run_ends_at: null,
     awaiting_start_at: null,
     run_log_id: null,
@@ -72,6 +75,7 @@ interface Tables {
   machine_unlocks: EventRow[];
   machines: MachineRow[];
   customers: CustomerRow[];
+  settings?: SettingRow[];
 }
 
 const TIME_COLUMN: Record<string, string> = {
@@ -83,7 +87,7 @@ const TIME_COLUMN: Record<string, string> = {
 
 /** Answers the queries loadDay makes from in-memory tables, honouring the range and `in` filters. */
 function fakeSource(tables: Tables): ShopSource & { inCalls: string[] } {
-  const rowsOf = (table: string): Record<string, unknown>[] => (tables as unknown as Record<string, Record<string, unknown>[]>)[table];
+  const rowsOf = (table: string): Record<string, unknown>[] => (tables as unknown as Record<string, Record<string, unknown>[]>)[table] ?? [];
   const inCalls: string[] = [];
   return {
     inCalls,
@@ -156,6 +160,48 @@ describe('loadDay', () => {
   it('flags a run without an order in the checks', async () => {
     const { report } = await loadDay(fakeSource(tables), shopDayRange(DEC4));
     expect(report.checks).toContainEqual({ tone: 'danger', text: '1 machine run without an order from the app.' });
+  });
+});
+
+describe('loadMachineUse', () => {
+  const HOUR = 3_600_000;
+  const tables: Tables = {
+    orders: [],
+    payments: [],
+    expenses: [],
+    customers: [],
+    machines: [machine()],
+    machine_unlocks: [
+      event(1, 'T0001', at(DEC3, 23), { run_started_at: at(DEC3, 23), run_ended_at: at(DEC4, 1) }),
+      event(2, 'T0002', at(DEC4, 9), { run_started_at: at(DEC4, 9), run_ended_at: at(DEC4, 10) }),
+    ],
+  };
+  const useOn = async (extra: Partial<Tables>) =>
+    machineUseDay({ ...(await loadMachineUse(fakeSource({ ...tables, ...extra }), shopDayRange(DEC4))), now: at(DEC4, 30) });
+
+  it("measures runs with the shop's own opening hours and limit", async () => {
+    const hours = DEFAULT_OPENING_HOURS.map(() => ({ open: 9 * 60, close: 12 * 60 }));
+    const use = await useOn({
+      settings: [
+        { key: 'openingHours', value: JSON.stringify(hours) },
+        { key: 'idleAlertMinutes', value: '120' },
+        { key: 'realTimeSync', value: 'true' },
+      ],
+    });
+    expect(use.machines).toHaveLength(1);
+    expect(use.machines[0]).toMatchObject({ runningMs: 2 * HOUR, idleMs: 2 * HOUR });
+    expect(use.machines[0].gaps).toEqual([{ start: at(DEC4, 10), end: at(DEC4, 12) }]);
+  });
+
+  it("uses the POS's defaults while the tablet has sent no settings", async () => {
+    const use = await useOn({});
+    expect(use.open).toEqual({ start: at(DEC4, 8), end: at(DEC4, 20) });
+    expect(use.machines[0].idleMs).toBe(11 * HOUR);
+  });
+
+  it('says so when a setting cannot be read, instead of guessing the hours', async () => {
+    await expect(useOn({ settings: [{ key: 'openingHours', value: '[1,2]' }] })).rejects.toThrow('openingHours');
+    await expect(useOn({ settings: [{ key: 'openingHours', value: 'oops' }] })).rejects.toThrow('openingHours');
   });
 });
 
