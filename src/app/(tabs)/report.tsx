@@ -6,8 +6,8 @@ import { shopDayRange, startOfShopDay } from '@/domain/dates';
 import { MACHINE_TYPE_LABELS } from '@/domain/machinePolicy';
 import { machineUseDay } from '@/domain/machineUse';
 import { formatPeso } from '@/domain/money';
-import { loadDay, loadMachineUse, type ShopSource } from '@/data/shopData';
-import { useCloudData } from '@/state/useCloudData';
+import { loadDay, loadMachineUse, type MachineUseData, type ShopSource } from '@/data/shopData';
+import { useCloudData, type CloudData } from '@/state/useCloudData';
 import { useNow } from '@/state/useNow';
 import { Badge } from '@/ui/Badge';
 import { DayPicker } from '@/ui/DayPicker';
@@ -41,20 +41,19 @@ function machineSummary(machine: MachineDay): string {
 export default function DailyReportScreen() {
   const now = useNow();
   const [day, setDay] = useState(() => startOfShopDay(Date.now()));
-  const load = useCallback(
-    async (source: ShopSource) => {
-      const range = shopDayRange(day);
-      const [view, machineUse] = await Promise.all([loadDay(source, range), loadMachineUse(source, range)]);
-      return { report: view.report, machineUse };
-    },
-    [day],
-  );
+  const load = useCallback((source: ShopSource) => loadDay(source, shopDayRange(day)), [day]);
   const { data, error, loading, refreshing, reload } = useCloudData(`report:${day}`, load);
+  // Loaded apart from the report, so the money and orders still show when this cannot be read.
+  const loadRunTime = useCallback((source: ShopSource) => loadMachineUse(source, shopDayRange(day)), [day]);
+  const runTime = useCloudData(`run-time:${day}`, loadRunTime);
+  const reloadAll = () => {
+    reload();
+    runTime.reload();
+  };
   const report = data?.report;
-  const use = data === null ? null : machineUseDay({ ...data.machineUse, now });
 
   return (
-    <Screen onRefresh={reload} refreshing={refreshing}>
+    <Screen onRefresh={reloadAll} refreshing={refreshing || runTime.refreshing}>
       <ScreenHeader title="Daily report" subtitle="One day's money, orders and machine starts" right={<SignOutButton />} />
       <DayPicker day={day} now={now} onChange={setDay} />
       {report === undefined ? (
@@ -118,14 +117,7 @@ export default function DailyReportScreen() {
             </View>
           </Section>
 
-          {use !== null && (
-            <Section
-              title="Machine run time"
-              description="Each square is part of the day; the darker it is, the longer the machine ran."
-            >
-              <MachineUseGrid use={use} now={now} />
-            </Section>
-          )}
+          <MachineRunTime runTime={runTime} now={now} />
 
           <Section title="Orders and their loads">
             {report.orders.length === 0 ? (
@@ -183,6 +175,25 @@ export default function DailyReportScreen() {
         </>
       )}
     </Screen>
+  );
+}
+
+function MachineRunTime({ runTime, now }: { runTime: CloudData<MachineUseData>; now: number }) {
+  const { data, error, loading, reload } = runTime;
+  return (
+    <Section
+      title="Machine run time"
+      description="Each square is part of the day; the darker it is, the longer the machine ran."
+    >
+      {data === null ? (
+        <LoadState loading={loading} error={error} onRetry={reload} />
+      ) : (
+        <>
+          {error !== null && <Notice tone="danger">{error}</Notice>}
+          <MachineUseGrid use={machineUseDay({ ...data, now })} now={now} />
+        </>
+      )}
+    </Section>
   );
 }
 
